@@ -25,7 +25,7 @@ export function Footer() {
       </div>
 
       <p className="mx-auto mt-10 w-full max-w-[90rem] text-[0.66rem] uppercase tracking-[0.16em] text-bone/25">
-        © {new Date().getFullYear()} {personal.name}. Designed & built with care.
+        © {new Date().getFullYear()} {personal.name}.
       </p>
     </footer>
   );
