@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ArrowUpRight } from 'lucide-react';
 import type { Project } from '../../data/projects';
 import { scrollStore } from '../../animation/scrollStore';
@@ -12,16 +13,21 @@ interface ProjectModalProps {
 export function ProjectModal({ project, onClose }: ProjectModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!project) return;
-    previouslyFocused.current = document.activeElement as HTMLElement;
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
     scrollStore.lenis?.stop();
-    panelRef.current?.focus();
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0;
+      panelRef.current.focus({ preventScroll: true });
+    }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
 
@@ -29,15 +35,15 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
       scrollStore.lenis?.start();
-      previouslyFocused.current?.focus();
+      previouslyFocused.current?.focus({ preventScroll: true });
     };
-  }, [project, onClose]);
+  }, [project]);
 
   if (!project) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center px-4 pb-10 pt-24 sm:px-6"
+      className="fixed inset-0 z-[80] flex h-dvh items-center justify-center px-4 py-6 sm:px-6 sm:py-10"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-modal-title"
@@ -52,8 +58,9 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
       <div
         ref={panelRef}
         tabIndex={-1}
+        data-lenis-prevent
         style={{ boxShadow: '0 0 80px 24px rgba(0, 0, 0, 0.75)' }}
-        className="modal-scroll relative z-10 max-h-[calc(100vh-8.5rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-ink-800 p-7 outline-none sm:p-8"
+        className="modal-scroll relative z-10 max-h-full w-full max-w-2xl overflow-y-auto overscroll-contain rounded-xl bg-ink-800 p-7 outline-none sm:p-8"
       >
         <button
           type="button"
@@ -144,6 +151,7 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
