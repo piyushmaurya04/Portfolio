@@ -16,9 +16,25 @@ export function TopNavigation({ active }: TopNavigationProps) {
     <header className="fixed inset-x-0 top-4 z-30 flex justify-center px-4">
       <nav
         aria-label="Primary"
-        className="flex items-center gap-1 rounded-full border border-bone/10 bg-ink/60 px-2 py-1.5 backdrop-blur-md"
+        className="flex items-center gap-1 rounded-full border border-bone/10 bg-ink/75 p-1 shadow-[0_0_28px_10px_rgba(0,0,0,0.95)] backdrop-blur-xl sm:bg-ink/60 sm:px-2 sm:py-1.5 sm:shadow-none sm:backdrop-blur-md"
       >
-        <span className="px-3 font-display text-sm tracking-wide text-bone/90">
+        <button
+          type="button"
+          onClick={() => scrollToSection('hero')}
+          aria-label={`${personal.name} — back to top`}
+          className="relative block h-9 w-9 overflow-hidden rounded-full sm:hidden"
+        >
+          <img
+            src="/favicon/android-chrome-192x192.png"
+            alt={personal.name}
+            className="h-full w-full scale-[1.06] object-cover"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_10px_3px_rgba(0,0,0,0.85)]"
+          />
+        </button>
+        <span className="hidden px-3 font-display text-sm tracking-wide text-bone/90 sm:inline">
           {personal.monogram}
         </span>
         <span className="mx-1 hidden h-4 w-px bg-bone/10 sm:block" />

@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { gsap } from 'gsap';
 import { X, ArrowUpRight } from 'lucide-react';
 import type { Project } from '../../data/projects';
 import { scrollStore } from '../../animation/scrollStore';
@@ -8,20 +10,89 @@ interface ProjectModalProps {
   onClose: () => void;
 }
 
-/** Accessible project detail dialog: Escape / overlay close, focus + scroll lock. */
+/** Accessible project detail dialog: Escape / overlay close, focus + scroll lock, GSAP transitions. */
 export function ProjectModal({ project, onClose }: ProjectModalProps) {
+  const backdropRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isClosingRef = useRef(false);
+  const exitTlRef = useRef<gsap.core.Timeline | null>(null);
+
+  const requestClose = useCallback(() => {
+    if (isClosingRef.current) return;
+    const backdrop = backdropRef.current;
+    const panel = panelRef.current;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion || !backdrop || !panel) {
+      onCloseRef.current();
+      return;
+    }
+
+    isClosingRef.current = true;
+    gsap.killTweensOf([backdrop, panel]);
+    exitTlRef.current = gsap
+      .timeline({
+        onComplete: () => {
+          exitTlRef.current = null;
+          onCloseRef.current();
+        },
+      })
+      .to(panel, { opacity: 0, y: 20, scale: 0.96, duration: 0.24, ease: 'power2.in' }, 0)
+      .to(backdrop, { opacity: 0, duration: 0.22, ease: 'power2.in' }, 0);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!project) return;
+    const backdrop = backdropRef.current;
+    const panel = panelRef.current;
+    if (!backdrop || !panel) return;
+
+    isClosingRef.current = false;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.set(backdrop, { opacity: 1 });
+      gsap.set(panel, { opacity: 1, y: 0, scale: 1 });
+      return;
+    }
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.32, ease: 'power2.out' });
+      gsap.fromTo(
+        panel,
+        { opacity: 0, y: 36, scale: 0.94 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.48,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        },
+      );
+    });
+
+    return () => {
+      exitTlRef.current?.kill();
+      exitTlRef.current = null;
+      ctx.revert();
+    };
+  }, [project]);
 
   useEffect(() => {
     if (!project) return;
-    previouslyFocused.current = document.activeElement as HTMLElement;
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
     scrollStore.lenis?.stop();
-    panelRef.current?.focus();
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0;
+      panelRef.current.focus({ preventScroll: true });
+    }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
 
@@ -29,36 +100,38 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
       scrollStore.lenis?.start();
-      previouslyFocused.current?.focus();
+      previouslyFocused.current?.focus({ preventScroll: true });
     };
-  }, [project, onClose]);
+  }, [project, requestClose]);
 
   if (!project) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center px-4 pb-10 pt-24 sm:px-6"
+      className="fixed inset-0 z-[80] flex h-dvh items-center justify-center px-4 py-6 sm:px-6 sm:py-10"
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-modal-title"
     >
       <button
+        ref={backdropRef}
         type="button"
         aria-label="Close details"
-        onClick={onClose}
+        onClick={requestClose}
         className="absolute inset-0 h-full w-full cursor-default bg-ink/80 backdrop-blur-sm"
       />
 
       <div
         ref={panelRef}
         tabIndex={-1}
+        data-lenis-prevent
         style={{ boxShadow: '0 0 80px 24px rgba(0, 0, 0, 0.75)' }}
-        className="modal-scroll relative z-10 max-h-[calc(100vh-8.5rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-ink-800 p-7 outline-none sm:p-8"
+        className="modal-scroll relative z-10 max-h-full w-full max-w-2xl overflow-y-auto overscroll-contain rounded-xl bg-ink-800 p-7 outline-none sm:p-8"
       >
         <button
           type="button"
           aria-label="Close"
-          onClick={onClose}
+          onClick={requestClose}
           className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full border border-bone/15 text-bone/70 transition-colors hover:border-gilt/50 hover:text-bone"
         >
           <X size={16} />
@@ -144,6 +217,7 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
