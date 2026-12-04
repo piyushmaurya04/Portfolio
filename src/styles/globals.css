@@ -62,14 +62,14 @@ body {
   pointer-events: none;
 }
 
-/* Barely-visible vertical architectural grid */
+/* Barely-visible architectural grid with subtle horizontal rhythm for vertical parallax */
 .arch-grid {
-  background-image: linear-gradient(
-    to right,
-    rgba(239, 233, 223, 0.04) 1px,
-    transparent 1px
-  );
-  background-size: min(14vw, 190px) 100%;
+  background-image:
+    linear-gradient(to right, rgba(239, 233, 223, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 233, 223, 0.022) 1px, transparent 1px);
+  background-size: min(14vw, 190px) min(14vw, 190px);
+}
+.arch-grid-mask {
   -webkit-mask-image: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 90%);
   mask-image: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 90%);
 }
@@ -103,9 +103,9 @@ body {
 .persp-grid {
   position: absolute;
   left: 50%;
-  bottom: -6vh;
+  bottom: -12vh;
   width: 320%;
-  height: 62vh;
+  height: 68vh;
   transform: translateX(-50%) perspective(300px) rotateX(62deg);
   transform-origin: 50% 100%;
   background-image:
