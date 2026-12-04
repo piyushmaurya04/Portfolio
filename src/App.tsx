@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { WebGLScene } from './three/WebGLScene';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { GlobalBackground } from './components/layout/GlobalBackground';
 import { Footer } from './components/layout/Footer';
 import { TopNavigation } from './components/navigation/TopNavigation';
 import { MobileMenu } from './components/navigation/MobileMenu';
 import { KeyboardHint } from './components/navigation/KeyboardHint';
 import { ScrollProgress } from './components/ui/ScrollProgress';
-import { Preloader } from './components/ui/Preloader';
+import { PageTearIntro } from './components/ui/PageTearIntro';
 import { SceneErrorBoundary, isWebGLAvailable } from './components/SceneErrorBoundary';
 import { HeroScene } from './scenes/HeroScene';
 import { AboutScene } from './scenes/AboutScene';
@@ -19,6 +18,10 @@ import { useSmoothScroll } from './hooks/useSmoothScroll';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
 import { usePrefersReducedMotion, useMediaQuery } from './hooks/useMediaQuery';
 import { scrollStore } from './animation/scrollStore';
+
+const WebGLScene = lazy(() =>
+  import('./three/WebGLScene').then((m) => ({ default: m.WebGLScene })),
+);
 
 export default function App() {
   const reducedMotion = usePrefersReducedMotion();
@@ -78,9 +81,11 @@ export default function App() {
 
       <GlobalBackground />
 
-      {webgl.current && (
+      {webgl.current && isDesktop && (
         <SceneErrorBoundary>
-          <WebGLScene simplified={!isDesktop} elevated={experienceActive} />
+          <Suspense fallback={null}>
+            <WebGLScene simplified={false} elevated={experienceActive} />
+          </Suspense>
         </SceneErrorBoundary>
       )}
 
@@ -101,7 +106,7 @@ export default function App() {
 
       <Footer />
 
-      {webgl.current && <Preloader />}
+      <PageTearIntro />
     </>
   );
 }
