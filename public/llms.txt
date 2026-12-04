@@ -1,0 +1,30 @@
+# Piyush Maurya — Software Engineer
+
+> Official portfolio of Piyush Maurya, Software Engineer (System Engineer) at Tata Consultancy Services (TCS) in Mumbai, Maharashtra, India.
+
+## Summary
+Piyush Maurya specializes in backend systems, event-driven architecture, and enterprise security using Java, Spring Boot, Apache Kafka, Oracle PL/SQL, REST APIs, React, TypeScript, and Angular. He holds a B.Tech in Computer Science Engineering from SSVPS B.S. Deore College of Engineering, Dhule (2020–2024, CGPA 8.59).
+
+## Experience
+- **Tata Consultancy Services (TCS)** — System Engineer (January 2025 – Present, Mumbai, India)
+  - **WIPS (Event-Driven Data Synchronization Platform):** Designed and built four Apache Kafka consumers processing a ~400K-message initial load in under one minute per topic using consumer groups, two-level failure handling (Spring Kafka DefaultErrorHandler + scheduled DLQ reprocessing), idempotent Oracle stored procedures, and SASL/OAUTHBEARER over SSL with CyberArk Conjur.
+  - **PSS (Partner Self-Service — Customer Registry Integration):** Built OAuth 2.0 REST integrations, Restricted Party Screening (RPS) async callbacks, Oracle PL/SQL synchronization, and Angular distributor/partner views.
+  - **Security & Code Quality:** Remediated 150+ unique vulnerabilities across 14 enterprise applications (SAST, DAST, SCA), upgraded Spring Framework to resolve CVE-2024-38816, and maintained SonarQube quality gates.
+
+## Featured Projects
+- **Smylio (Tenant Owner Management):** https://smylio.onrender.com (Source: https://github.com/piyushmaurya04/Smylio/) — Owner-managed property platform in Java, Spring Boot, Spring Data JPA, Hibernate, and MySQL with an idempotent anniversary-based rent-billing engine and server-side financial state machine.
+- **Ledger (Expense Tracker):** https://ledger-mlrg.onrender.com/ (Source: https://github.com/piyushmaurya04/Expense-Tracker) — Personal finance tracker for income, expenses, monthly budgets, and spending analytics.
+- **Weather Application:** https://github.com/piyushmaurya04/Weather-project — Java JSP/Servlets backend with responsive HTML/CSS/JS frontend.
+
+## Awards & Coding Profiles
+- **TCS GEMS Award:** Best Team recognition for the WIPS Kafka synchronization platform.
+- **LeetCode:** https://leetcode.com/u/mauryapiyush30/ (150+ problems solved)
+- **HackerRank:** https://www.hackerrank.com/profile/piyushmaurya8421 (Java Gold 5-Star)
+- **CodeChef:** https://www.codechef.com/users/piyushmaurya04 (2-Star, 1565 rating)
+
+## Official Links & Contact
+- Website: https://piyushmaurya-portfolio.netlify.app/
+- LinkedIn: https://www.linkedin.com/in/piyush-maurya-a1a5a1256/
+- GitHub: https://github.com/piyushmaurya04
+- X (Twitter): https://x.com/piyushmaurya22
+- Email: piyushmaurya0410@gmail.com
