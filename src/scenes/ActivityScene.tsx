@@ -13,26 +13,71 @@ export function ActivityScene() {
 
   useEffect(() => {
     const grid = cardsRef.current;
-    if (!grid || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!grid) return;
 
     const cards = gsap.utils.toArray<HTMLElement>(grid.children);
-    const directions = [{ y: -56 }, { x: 72 }, { y: 56 }, { x: -72 }];
-    const context = gsap.context(() => {
-      cards.forEach((card, index) => gsap.set(card, { autoAlpha: 0, ...directions[index % directions.length] }));
+    if (cards.length === 0) return;
 
-      const timeline = gsap.timeline({
-        scrollTrigger: { trigger: grid, start: 'top 82%', once: true },
-      });
-      cards.forEach((card) => {
-        timeline.to(
-          card,
-          { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out', clearProps: 'transform' },
-          '+=0.03',
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.set(cards, { autoAlpha: 1, x: 0, y: 0, clearProps: 'transform' });
+      return;
+    }
+
+    const mm = gsap.matchMedia();
+    mm.add(
+      {
+        desktop: '(min-width: 640px)',
+        mobile: '(max-width: 639px)',
+      },
+      (context) => {
+        const isMobile = Boolean(context.conditions?.mobile);
+
+        if (isMobile) {
+          // Single-column mobile layout: trigger each card individually as it scrolls
+          // into view so lower cards animate visibly instead of playing off-screen.
+          const mobileDirs = [{ y: -40 }, { x: 48 }, { y: 40 }, { x: -48 }];
+          cards.forEach((card, index) => {
+            gsap.fromTo(
+              card,
+              { autoAlpha: 0, ...mobileDirs[index % mobileDirs.length] },
+              {
+                autoAlpha: 1,
+                x: 0,
+                y: 0,
+                duration: 0.45,
+                ease: 'power3.out',
+                clearProps: 'transform',
+                scrollTrigger: {
+                  trigger: card,
+                  start: 'top 88%',
+                  once: true,
+                },
+              },
+            );
+          });
+          return;
+        }
+
+        // Tablet / desktop 2x2 grid: staggered directional entrance
+        const directions = [{ y: -56 }, { x: 72 }, { y: 56 }, { x: -72 }];
+        cards.forEach((card, index) =>
+          gsap.set(card, { autoAlpha: 0, ...directions[index % directions.length] }),
         );
-      });
-    }, grid);
 
-    return () => context.revert();
+        const timeline = gsap.timeline({
+          scrollTrigger: { trigger: grid, start: 'top 82%', once: true },
+        });
+        cards.forEach((card) => {
+          timeline.to(
+            card,
+            { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out', clearProps: 'transform' },
+            '+=0.03',
+          );
+        });
+      },
+    );
+
+    return () => mm.revert();
   }, []);
 
   return (
