@@ -30,14 +30,15 @@ export function MobileMenu({ active }: MobileMenuProps) {
         aria-label={open ? 'Close menu' : 'Open menu'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="fixed right-5 top-5 z-40 grid h-10 w-10 place-items-center rounded-full border border-bone/15 bg-ink/60 text-bone/80 backdrop-blur-md"
+        className="glass-pill fixed right-5 top-5 z-40 grid h-10 w-10 place-items-center rounded-full border border-bone/15 text-bone/80"
       >
         {open ? <X size={18} /> : <Menu size={18} />}
       </button>
 
       <div
-        className={`fixed inset-0 z-30 flex flex-col justify-center bg-ink/95 px-8 backdrop-blur-md transition-opacity duration-300 ${
-          open ? 'opacity-100' : 'pointer-events-none opacity-0'
+        aria-hidden={!open}
+        className={`fixed inset-0 z-30 flex flex-col justify-center bg-ink/95 px-8 transition-[opacity,visibility] duration-300 ${
+          open ? 'visible opacity-100 backdrop-blur-md' : 'invisible pointer-events-none opacity-0'
         }`}
       >
         <nav aria-label="Sections">

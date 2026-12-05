@@ -2,17 +2,22 @@ import { useEffect } from 'react';
 import Lenis from 'lenis';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { scrollStore } from '../animation/scrollStore';
+import { notifyScroll, scrollStore } from '../animation/scrollStore';
 import { SECTIONS } from '../animation/sceneConfig';
+import type { QualityTier } from '../lib/deviceTier';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Sets up Lenis smooth scrolling, drives it from the GSAP ticker so Lenis and
- * ScrollTrigger share a clock, and continuously writes normalized progress into
- * the shared store (no React state on the hot path).
+ * Sets up Lenis smooth scrolling on capable pointer devices, or lightweight
+ * passive native scroll tracking on touch / low-end / reduced-motion devices.
+ * Continuously writes normalized progress into the shared store (no React state).
  */
-export function useSmoothScroll(reducedMotion: boolean): void {
+export function useSmoothScroll(
+  reducedMotion: boolean,
+  tier: QualityTier,
+  coarsePointer: boolean,
+): void {
   useEffect(() => {
     let anchors: number[] = [];
 
@@ -39,28 +44,82 @@ export function useSmoothScroll(reducedMotion: boolean): void {
       return SECTIONS[SECTIONS.length - 1].at;
     };
 
+    const syncProgress = (scroll: number, limit: number, velocity: number) => {
+      scrollStore.progress = limit > 0 ? Math.min(Math.max(scroll / limit, 0), 1) : 0;
+      scrollStore.velocity = velocity;
+      scrollStore.modelProgress = progressFromSections(scroll, scrollStore.progress);
+      notifyScroll();
+    };
+
+    scrollStore.reducedMotion = reducedMotion;
+
+    const useLenis = !reducedMotion && !coarsePointer && tier !== 'low';
+    let resizeRaf = 0;
+    const scheduleAnchorUpdate = () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        updateAnchors();
+      });
+    };
+
+    const mainEl = document.querySelector('main');
+    const resizeObserver = mainEl ? new ResizeObserver(scheduleAnchorUpdate) : null;
+    if (mainEl && resizeObserver) resizeObserver.observe(mainEl);
+
+    ScrollTrigger.addEventListener('refresh', updateAnchors);
+    window.addEventListener('resize', scheduleAnchorUpdate, { passive: true });
+
+    if (!useLenis) {
+      scrollStore.lenis = null;
+      let lastScroll = window.scrollY;
+      let lastTime = performance.now();
+
+      const onNativeScroll = () => {
+        const now = performance.now();
+        const scroll = window.scrollY;
+        const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const dt = Math.max(1, now - lastTime);
+        const velocity = (scroll - lastScroll) / dt;
+        lastScroll = scroll;
+        lastTime = now;
+        syncProgress(scroll, limit, velocity);
+      };
+
+      requestAnimationFrame(() => {
+        updateAnchors();
+        onNativeScroll();
+      });
+
+      window.addEventListener('scroll', onNativeScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', onNativeScroll);
+        ScrollTrigger.removeEventListener('refresh', updateAnchors);
+        window.removeEventListener('resize', scheduleAnchorUpdate);
+        resizeObserver?.disconnect();
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      };
+    }
+
     const lenis = new Lenis({
       duration: 1.1,
-      smoothWheel: !reducedMotion,
+      smoothWheel: true,
       wheelMultiplier: 0.9,
       touchMultiplier: 1.2,
-      lerp: reducedMotion ? 1 : 0.1,
+      lerp: 0.1,
     });
 
     scrollStore.lenis = lenis;
-    scrollStore.reducedMotion = reducedMotion;
-    requestAnimationFrame(updateAnchors);
-    ScrollTrigger.addEventListener('refresh', updateAnchors);
-    window.addEventListener('resize', updateAnchors);
+    requestAnimationFrame(() => {
+      updateAnchors();
+      const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      syncProgress(lenis.scroll, limit, 0);
+    });
 
     const onScroll = ({ scroll, limit, velocity }: { scroll: number; limit: number; velocity: number }) => {
-      scrollStore.progress = limit > 0 ? scroll / limit : 0;
-      scrollStore.velocity = velocity;
-
       // Section anchors include pin spacers, so the model reaches each named
       // composition exactly as its HTML section enters the viewport.
-      scrollStore.modelProgress = progressFromSections(scroll, scrollStore.progress);
-
+      syncProgress(scroll, limit, velocity);
       ScrollTrigger.update();
     };
     lenis.on('scroll', onScroll);
@@ -73,9 +132,11 @@ export function useSmoothScroll(reducedMotion: boolean): void {
       lenis.off('scroll', onScroll);
       gsap.ticker.remove(tick);
       ScrollTrigger.removeEventListener('refresh', updateAnchors);
-      window.removeEventListener('resize', updateAnchors);
+      window.removeEventListener('resize', scheduleAnchorUpdate);
+      resizeObserver?.disconnect();
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       lenis.destroy();
       scrollStore.lenis = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, tier, coarsePointer]);
 }

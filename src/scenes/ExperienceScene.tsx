@@ -1,14 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SceneSection } from '../components/layout/SceneSection';
 import { Eyebrow } from '../components/typography/Eyebrow';
 import { Reveal } from '../components/typography/Reveal';
 import { experience } from '../data/experience';
 import { tenureSince } from '../lib/tenure';
 
+gsap.registerPlugin(ScrollTrigger);
+
 export function ExperienceScene() {
   const job = experience[0];
   const [activeTab, setActiveTab] = useState<string>('wips');
   const [today, setToday] = useState(() => new Date());
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(raf);
+  }, [activeTab]);
 
   useEffect(() => {
     const updateAtMidnight = () => setToday(new Date());

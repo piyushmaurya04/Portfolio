@@ -11,6 +11,7 @@ export function HeroScene() {
   const versionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!versionsOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (!versionsRef.current?.contains(event.target as Node)) {
         setVersionsOpen(false);
@@ -26,7 +27,7 @@ export function HeroScene() {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [versionsOpen]);
 
   return (
     <SceneSection id="hero" index={0}>

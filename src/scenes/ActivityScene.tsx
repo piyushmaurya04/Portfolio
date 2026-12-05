@@ -24,7 +24,11 @@ export function ActivityScene() {
         scrollTrigger: { trigger: grid, start: 'top 82%', once: true },
       });
       cards.forEach((card) => {
-        timeline.to(card, { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out' }, '+=0.03');
+        timeline.to(
+          card,
+          { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out', clearProps: 'transform' },
+          '+=0.03',
+        );
       });
     }, grid);
 
@@ -47,7 +51,7 @@ export function ActivityScene() {
           {achievements.map((a) => (
             <div
               key={a.title}
-              className="rounded-lg border border-bone/20 bg-ink/35 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_16px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl transition-all duration-500 ease-editorial hover:border-gilt/50 hover:bg-ink/50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_48px_rgba(0,0,0,0.3)]"
+              className="glass-card rounded-lg border border-bone/20 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_16px_40px_rgba(0,0,0,0.18)] transition-[border-color,background-color,box-shadow] duration-500 ease-editorial hover:border-gilt/50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_48px_rgba(0,0,0,0.3)]"
             >
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-display text-xl text-bone">{a.title}</span>

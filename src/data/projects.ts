@@ -20,7 +20,7 @@ export const projects: Project[] = [
     type: 'Backend · Full Stack',
     status: 'Live',
     featured: true,
-    coverImage: '/projects/tenant-owner-management.png',
+    coverImage: '/projects/tenant-owner-management.webp',
     liveUrl: 'https://smylio.onrender.com',
     description:
       'An owner-managed property platform with a normalized relational schema and REST APIs for Users, Properties and Leases. Financial logic is computed server-side to guarantee accuracy and avoid data staleness.',
@@ -39,7 +39,7 @@ export const projects: Project[] = [
     type: 'Full Stack',
     status: 'Live',
     liveUrl: 'https://ledger-mlrg.onrender.com/',
-    coverImage: '/projects/ledger.png',
+    coverImage: '/projects/ledger.webp',
     description:
       'A personal finance app for organizing income and expenses, tracking budgets, and understanding spending and savings habits.',
     highlights: [
@@ -56,7 +56,7 @@ export const projects: Project[] = [
     id: 'weather',
     title: 'Weather Application',
     type: 'Full Stack',
-    coverImage: '/projects/weather.png',
+    coverImage: '/projects/weather.webp',
     description:
       'A dynamic weather app serving real-time weather data through a Java backend with a responsive client interface.',
     highlights: [
@@ -70,7 +70,7 @@ export const projects: Project[] = [
     id: 'netflix',
     title: 'Netflix Clone',
     type: 'Frontend',
-    coverImage: '/projects/netflix.png',
+    coverImage: '/projects/netflix.webp',
     description:
       'A pixel-faithful replica of the Netflix interface, built to master responsive layout, component structure and interactive UI patterns.',
     highlights: [
@@ -84,7 +84,7 @@ export const projects: Project[] = [
     id: 'myntra',
     title: 'Myntra Clone',
     type: 'Frontend',
-    coverImage: '/projects/myntra.png',
+    coverImage: '/projects/myntra.webp',
     description:
       'A responsive e-commerce clone of Myntra featuring a full front-end shopping experience.',
     highlights: [

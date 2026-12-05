@@ -6,7 +6,7 @@ import { MobileMenu } from './components/navigation/MobileMenu';
 import { KeyboardHint } from './components/navigation/KeyboardHint';
 import { ScrollProgress } from './components/ui/ScrollProgress';
 import { PageTearIntro } from './components/ui/PageTearIntro';
-import { SceneErrorBoundary, isWebGLAvailable } from './components/SceneErrorBoundary';
+import { SceneErrorBoundary } from './components/SceneErrorBoundary';
 import { HeroScene } from './scenes/HeroScene';
 import { AboutScene } from './scenes/AboutScene';
 import { ProjectsScene } from './scenes/ProjectsScene';
@@ -17,7 +17,12 @@ import { ContactScene } from './scenes/ContactScene';
 import { useSmoothScroll } from './hooks/useSmoothScroll';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
 import { usePrefersReducedMotion, useMediaQuery } from './hooks/useMediaQuery';
-import { scrollStore } from './animation/scrollStore';
+import { notifyStoreState, scrollStore } from './animation/scrollStore';
+import {
+  applyQualityAttribute,
+  detectDeviceProfile,
+  type QualityTier,
+} from './lib/deviceTier';
 
 const WebGLScene = lazy(() =>
   import('./three/WebGLScene').then((m) => ({ default: m.WebGLScene })),
@@ -26,12 +31,36 @@ const WebGLScene = lazy(() =>
 export default function App() {
   const reducedMotion = usePrefersReducedMotion();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const profileRef = useRef<ReturnType<typeof detectDeviceProfile> | null>(null);
+  if (!profileRef.current) {
+    profileRef.current = detectDeviceProfile();
+  }
+  const profile = profileRef.current;
+
+  const effectiveTier: QualityTier = reducedMotion ? 'low' : profile.tier;
+
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
-  const webgl = useRef(isWebGLAvailable());
   const experienceActive = active === 3;
 
-  useSmoothScroll(reducedMotion);
+  useEffect(() => {
+    scrollStore.reducedMotion = reducedMotion;
+    scrollStore.tier = effectiveTier;
+    applyQualityAttribute(effectiveTier);
+    notifyStoreState();
+  }, [effectiveTier, reducedMotion]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      scrollStore.tabHidden = document.hidden;
+      notifyStoreState();
+    };
+    onVisibilityChange();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
+  useSmoothScroll(reducedMotion, effectiveTier, profile.coarsePointer);
   useKeyboardNav(useCallback(() => activeRef.current, []));
 
   useEffect(() => {
@@ -79,9 +108,9 @@ export default function App() {
         Skip to content
       </a>
 
-      <GlobalBackground />
+      <GlobalBackground tier={effectiveTier} coarsePointer={profile.coarsePointer} />
 
-      {webgl.current && isDesktop && (
+      {profile.webglAvailable && isDesktop && (
         <SceneErrorBoundary>
           <Suspense fallback={null}>
             <WebGLScene simplified={false} elevated={experienceActive} />
@@ -106,7 +135,7 @@ export default function App() {
 
       <Footer />
 
-      <PageTearIntro />
+      <PageTearIntro tier={effectiveTier} />
     </>
   );
 }

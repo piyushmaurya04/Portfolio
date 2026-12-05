@@ -28,7 +28,7 @@ export function ProjectCard({ project, index, active, onOpen }: ProjectCardProps
           onOpen(project);
         }
       }}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-lg border border-bone/15 bg-[#101214]/90 transition-all duration-500 ease-editorial hover:z-10 hover:scale-[1.1] hover:border-gilt/80 hover:bg-[#171a1d] ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-lg border border-bone/15 bg-[#101214]/90 transition-[transform,border-color,background-color] duration-500 ease-editorial hover:z-10 hover:scale-[1.1] hover:border-gilt/80 hover:bg-[#171a1d] ${
         active
           ? 'z-10 scale-[1.1] border-gilt/80 bg-[#181c20]'
           : ''
@@ -47,6 +47,10 @@ export function ProjectCard({ project, index, active, onOpen }: ProjectCardProps
             src={project.coverImage}
             alt=""
             aria-hidden="true"
+            width={960}
+            height={640}
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-editorial group-hover:scale-[1.04]"
           />
         )}

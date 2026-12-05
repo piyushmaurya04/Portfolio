@@ -34,6 +34,7 @@ export function Reveal({ children, className, as: Tag = 'div', delay = 0, y = 34
         duration: 1,
         delay,
         ease: 'power3.out',
+        clearProps: 'transform',
         scrollTrigger: { trigger: el, start: 'top 85%', once: true },
       },
     );

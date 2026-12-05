@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
 import { X, ArrowUpRight } from 'lucide-react';
 import type { Project } from '../../data/projects';
-import { scrollStore } from '../../animation/scrollStore';
+import { scrollStore, notifyStoreState } from '../../animation/scrollStore';
 
 interface ProjectModalProps {
   project: Project | null;
@@ -85,6 +85,8 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
     if (!project) return;
     previouslyFocused.current = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
+    scrollStore.modalOpen = true;
+    notifyStoreState();
     scrollStore.lenis?.stop();
     if (panelRef.current) {
       panelRef.current.scrollTop = 0;
@@ -99,6 +101,8 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      scrollStore.modalOpen = false;
+      notifyStoreState();
       scrollStore.lenis?.start();
       previouslyFocused.current?.focus({ preventScroll: true });
     };
