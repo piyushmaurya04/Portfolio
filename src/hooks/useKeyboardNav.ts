@@ -11,8 +11,11 @@ const isTypingTarget = (el: EventTarget | null): boolean => {
 export function scrollToSection(id: string): void {
   const el = document.getElementById(id);
   if (!el) return;
-  if (scrollStore.lenis) scrollStore.lenis.scrollTo(el, { offset: 0 });
-  else el.scrollIntoView({ behavior: 'smooth' });
+  if (scrollStore.lenis) {
+    scrollStore.lenis.scrollTo(el, { offset: 0 });
+  } else {
+    el.scrollIntoView({ behavior: scrollStore.reducedMotion ? 'auto' : 'smooth' });
+  }
 }
 
 /** Arrow / W / S move between sections; K jumps to contact. Ignores form fields. */

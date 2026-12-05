@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { probeWebGL } from '../lib/deviceTier';
 
 interface Props {
   children: ReactNode;
@@ -27,13 +28,5 @@ export class SceneErrorBoundary extends Component<Props, State> {
 }
 
 export function isWebGLAvailable(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
-    );
-  } catch {
-    return false;
-  }
+  return probeWebGL().available;
 }

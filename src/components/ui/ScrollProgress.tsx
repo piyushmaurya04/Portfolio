@@ -1,28 +1,26 @@
 import { useEffect, useRef } from 'react';
-import { scrollStore } from '../../animation/scrollStore';
+import { scrollStore, subscribeScroll } from '../../animation/scrollStore';
 
-/** Thin top progress bar driven directly from the store (no React state). */
+/** Thin top progress bar updated only when scroll progress changes (no RAF polling). */
 export function ScrollProgress() {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let raf = 0;
-    const loop = () => {
+    const sync = () => {
       if (ref.current) {
-        ref.current.style.transform = `scaleX(${scrollStore.progress})`;
+        ref.current.style.transform = `scale3d(${scrollStore.progress}, 1, 1)`;
       }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    sync();
+    return subscribeScroll(sync);
   }, []);
 
   return (
-    <div className="fixed inset-x-0 top-0 z-40 h-px bg-transparent">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 h-px bg-transparent">
       <div
         ref={ref}
-        className="h-full origin-left bg-gilt/70"
-        style={{ transform: 'scaleX(0)' }}
+        className="h-full origin-left bg-gilt/70 will-change-transform"
+        style={{ transform: 'scale3d(0, 1, 1)' }}
       />
     </div>
   );

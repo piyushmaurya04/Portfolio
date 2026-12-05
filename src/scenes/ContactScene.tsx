@@ -86,7 +86,7 @@ export function ContactScene() {
                     rel="noreferrer"
                     aria-label={s.label}
                     title={s.label}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-bone/25 bg-ink/30 text-bone/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_20px_rgba(0,0,0,0.14)] backdrop-blur-xl transition-all duration-300 hover:scale-110 hover:border-gilt hover:bg-ink/50 hover:text-gilt hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_rgba(0,0,0,0.24)]"
+                    className="glass-pill grid h-10 w-10 place-items-center rounded-full border border-bone/25 text-bone/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_20px_rgba(0,0,0,0.14)] transition-[transform,border-color,background-color,color,box-shadow] duration-300 hover:scale-110 hover:border-gilt hover:text-gilt hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_rgba(0,0,0,0.24)]"
                   >
                     <Icon size={16} />
                   </a>

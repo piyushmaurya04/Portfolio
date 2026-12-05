@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { personal } from '../../data/personal';
+import type { QualityTier } from '../../lib/deviceTier';
 
 interface SeamPoint {
   s: number;
@@ -22,16 +23,14 @@ interface FiberParticle {
   gilt: boolean;
 }
 
-const SEAM_STEPS = 148;
-
 const hash = (n: number): number => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
-function createSeamProfile(): SeamPoint[] {
-  return Array.from({ length: SEAM_STEPS + 1 }, (_, i) => {
-    const s = i / SEAM_STEPS;
+function createSeamProfile(steps: number): SeamPoint[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const s = i / steps;
     const envelope = Math.pow(Math.sin(s * Math.PI), 0.28);
     const macro = (Math.sin(s * 8.2 + 0.6) * 16 + Math.cos(s * 14.9 - 0.7) * 9) * envelope;
     const mid = (Math.sin(s * 49.0 + 1.1) * 5.2 + Math.cos(s * 87.0 + 2.5) * 3.1) * envelope;
@@ -44,7 +43,8 @@ function createSeamProfile(): SeamPoint[] {
   });
 }
 
-function createPaperPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+function createPaperPattern(ctx: CanvasRenderingContext2D, dotCount: number): CanvasPattern | null {
+  if (dotCount <= 0) return null;
   const size = 180;
   const tile = document.createElement('canvas');
   tile.width = size;
@@ -52,7 +52,7 @@ function createPaperPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null
   const tctx = tile.getContext('2d');
   if (!tctx) return null;
 
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < dotCount; i++) {
     const x = hash(i * 3.1 + 1) * size;
     const y = hash(i * 5.7 + 2) * size;
     const light = hash(i * 7.3) > 0.52;
@@ -60,8 +60,9 @@ function createPaperPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null
     tctx.fillRect(x, y, 1.3, 1.3);
   }
 
+  const lineCount = Math.round(dotCount * 0.045);
   tctx.lineWidth = 0.6;
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < lineCount; i++) {
     const x = hash(i * 11.3 + 9) * size;
     const y = hash(i * 17.9 + 4) * size;
     const len = 6 + hash(i * 23.1) * 14;
@@ -76,12 +77,16 @@ function createPaperPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null
   return ctx.createPattern(tile, 'repeat');
 }
 
+interface PageTearIntroProps {
+  tier?: QualityTier;
+}
+
 /**
  * Diagonal paper-tearing entrance reveal from top-left to bottom-right,
- * driven by GSAP with progressive rip propagation, deckled fiber edge,
- * cast shadows, flying fibers, and dual sheet peel-away.
+ * driven by GSAP with pre-cached sheet artwork, zero-allocation seam buffers,
+ * fast layered tear shadows, flying fibers, and dual sheet peel-away.
  */
-export function PageTearIntro() {
+export function PageTearIntro({ tier = 'high' }: PageTearIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [done, setDone] = useState(() =>
     typeof window !== 'undefined'
@@ -99,27 +104,112 @@ export function PageTearIntro() {
       return;
     }
 
-    const seam = createSeamProfile();
-    const pattern = createPaperPattern(ctx);
+    const seamSteps = tier === 'low' ? 88 : 148;
+    const maxDpr = tier === 'high' ? 2 : tier === 'balanced' ? 1.5 : 1;
+    const patternDots = tier === 'low' ? 0 : tier === 'balanced' ? 400 : 900;
+
+    const seam = createSeamProfile(seamSteps);
+    const pattern = createPaperPattern(ctx, patternDots);
     const fibers: FiberParticle[] = [];
+
+    // Pre-allocated typed buffers eliminate per-frame object allocations during animation.
+    const count = seamSteps + 1;
+    const upperFiberX = new Float32Array(count);
+    const upperFiberY = new Float32Array(count);
+    const lowerFiberX = new Float32Array(count);
+    const lowerFiberY = new Float32Array(count);
+    const upperInkX = new Float32Array(count);
+    const upperInkY = new Float32Array(count);
+    const lowerInkX = new Float32Array(count);
+    const lowerInkY = new Float32Array(count);
+
+    // Offscreen cache for static paper background + texture + monogram.
+    const sheetCache = document.createElement('canvas');
+    const cacheCtx = sheetCache.getContext('2d');
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    let cacheExtra = 0;
+
+    const rebuildSheetCache = () => {
+      if (!cacheCtx) return;
+      const diag = Math.hypot(width, height) || 1;
+      cacheExtra = Math.ceil(diag * 0.22);
+      const cacheW = width + cacheExtra * 2;
+      const cacheH = height + cacheExtra * 2;
+      const cacheDpr = Math.min(dpr, 1.5);
+      sheetCache.width = Math.max(1, Math.round(cacheW * cacheDpr));
+      sheetCache.height = Math.max(1, Math.round(cacheH * cacheDpr));
+      cacheCtx.setTransform(cacheDpr, 0, 0, cacheDpr, 0, 0);
+      cacheCtx.translate(cacheExtra, cacheExtra);
+
+      const sheetGrad = cacheCtx.createLinearGradient(0, 0, width, height);
+      sheetGrad.addColorStop(0, '#0d0d10');
+      sheetGrad.addColorStop(0.5, '#070709');
+      sheetGrad.addColorStop(1, '#040405');
+      cacheCtx.fillStyle = sheetGrad;
+      cacheCtx.fillRect(-cacheExtra, -cacheExtra, cacheW, cacheH);
+
+      if (pattern) {
+        cacheCtx.fillStyle = pattern;
+        cacheCtx.fillRect(-cacheExtra, -cacheExtra, cacheW, cacheH);
+      }
+
+      const sheen = cacheCtx.createRadialGradient(
+        width * 0.46,
+        height * 0.44,
+        0,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.6,
+      );
+      sheen.addColorStop(0, 'rgba(201, 168, 106, 0.05)');
+      sheen.addColorStop(0.55, 'rgba(239, 233, 223, 0.015)');
+      sheen.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      cacheCtx.fillStyle = sheen;
+      cacheCtx.fillRect(-cacheExtra, -cacheExtra, cacheW, cacheH);
+
+      const fontSize = Math.round(Math.min(Math.max(Math.min(width, height) * 0.075, 30), 44));
+      const ruleHalf = Math.round(fontSize * 0.6);
+
+      cacheCtx.textAlign = 'center';
+      cacheCtx.textBaseline = 'middle';
+      cacheCtx.fillStyle = 'rgba(239, 233, 223, 0.78)';
+      cacheCtx.font = `400 ${fontSize}px "Libre Baskerville", Georgia, serif`;
+      cacheCtx.fillText(personal.monogram, width * 0.5, height * 0.5);
+
+      cacheCtx.strokeStyle = 'rgba(201, 168, 106, 0.42)';
+      cacheCtx.lineWidth = 1;
+      cacheCtx.beginPath();
+      cacheCtx.moveTo(width * 0.5 - ruleHalf, height * 0.5 + fontSize * 0.8);
+      cacheCtx.lineTo(width * 0.5 + ruleHalf, height * 0.5 + fontSize * 0.8);
+      cacheCtx.stroke();
+    };
 
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();
-      width = rect.width || window.innerWidth;
-      height = rect.height || window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nextW = Math.max(1, Math.round(width * dpr));
-      const nextH = Math.max(1, Math.round(height * dpr));
-      if (canvas.width !== nextW || canvas.height !== nextH) {
+      const nextWidth = rect.width || window.innerWidth;
+      const nextHeight = rect.height || window.innerHeight;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const nextW = Math.max(1, Math.round(nextWidth * nextDpr));
+      const nextH = Math.max(1, Math.round(nextHeight * nextDpr));
+      const changed =
+        nextWidth !== width || nextHeight !== height || canvas.width !== nextW || canvas.height !== nextH;
+
+      width = nextWidth;
+      height = nextHeight;
+      dpr = nextDpr;
+
+      if (changed || sheetCache.width === 0) {
         canvas.width = nextW;
         canvas.height = nextH;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        rebuildSheetCache();
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return changed;
     };
+    width = 0;
     syncSize();
 
     const state = {
@@ -133,8 +223,8 @@ export function PageTearIntro() {
     let lastTime = performance.now();
 
     const spawnFibers = (x: number, y: number, nx: number, ny: number, scale: number) => {
-      const count = 2;
-      for (let k = 0; k < count; k++) {
+      const spawnCount = tier === 'low' ? 1 : 2;
+      for (let k = 0; k < spawnCount; k++) {
         const sign = k % 2 === 0 ? 1 : -1;
         const seed = fibers.length * 19 + Math.round(x + y);
         const speed = (32 + hash(seed) * 85) * scale;
@@ -157,59 +247,6 @@ export function PageTearIntro() {
       }
     };
 
-    const drawSheetArtwork = (pad: number) => {
-      const fillX = -pad * 1.4;
-      const fillY = -pad * 1.4;
-      const fillW = width + pad * 2.8;
-      const fillH = height + pad * 2.8;
-
-      const sheetGrad = ctx.createLinearGradient(0, 0, width, height);
-      sheetGrad.addColorStop(0, '#0d0d10');
-      sheetGrad.addColorStop(0.5, '#070709');
-      sheetGrad.addColorStop(1, '#040405');
-      ctx.fillStyle = sheetGrad;
-      ctx.fillRect(fillX, fillY, fillW, fillH);
-
-      if (pattern) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(fillX, fillY, fillW, fillH);
-      }
-
-      // Subtle studio sheen across the paper surface
-      const sheen = ctx.createRadialGradient(
-        width * 0.46,
-        height * 0.44,
-        0,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.6,
-      );
-      sheen.addColorStop(0, 'rgba(201, 168, 106, 0.05)');
-      sheen.addColorStop(0.55, 'rgba(239, 233, 223, 0.015)');
-      sheen.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = sheen;
-      ctx.fillRect(fillX, fillY, fillW, fillH);
-
-      // Centered editorial monogram sliced cleanly by the diagonal tear
-      const fontSize = Math.round(Math.min(Math.max(Math.min(width, height) * 0.075, 30), 44));
-      const ruleHalf = Math.round(fontSize * 0.6);
-
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(239, 233, 223, 0.78)';
-      ctx.font = `400 ${fontSize}px "Libre Baskerville", Georgia, serif`;
-      ctx.fillText(personal.monogram, width * 0.5, height * 0.5);
-
-      ctx.strokeStyle = 'rgba(201, 168, 106, 0.42)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(width * 0.5 - ruleHalf, height * 0.5 + fontSize * 0.8);
-      ctx.lineTo(width * 0.5 + ruleHalf, height * 0.5 + fontSize * 0.8);
-      ctx.stroke();
-      ctx.restore();
-    };
-
     const render = () => {
       const now = performance.now();
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -220,23 +257,14 @@ export function PageTearIntro() {
 
       const diag = Math.hypot(width, height) || 1;
       const seamScale = Math.min(Math.max(Math.min(width, height) / 760, 0.52), 1.15);
-      const nx = height / diag; // upper-right unit normal
+      const nx = height / diag;
       const ny = -width / diag;
       const pad = diag * 0.45;
       const rip = state.rip;
       const split = state.globalSplit;
-
-      // Compute progressive seam coordinates for both sheets
-      // fiberEdge = outer torn inner-paper fiber tip (never crosses centerline)
-      // inkEdge   = coated dark paper surface pulled slightly back from fiberEdge
-      const upperFiber: Array<{ x: number; y: number }> = [];
-      const lowerFiber: Array<{ x: number; y: number }> = [];
-      const upperInk: Array<{ x: number; y: number }> = [];
-      const lowerInk: Array<{ x: number; y: number }> = [];
-
       const localAmp = diag * (0.16 + state.peel * 0.14);
 
-      for (let i = 0; i <= SEAM_STEPS; i++) {
+      for (let i = 0; i <= seamSteps; i++) {
         const pt = seam[i];
         const scaledOffset = pt.offset * seamScale;
         const bx = pt.s * width + nx * scaledOffset;
@@ -252,14 +280,17 @@ export function PageTearIntro() {
           coreOffset = pt.coreDepth * seamScale * Math.min(1, behind * 16);
         }
 
-        upperFiber.push({ x: bx + nx * open, y: by + ny * open });
-        lowerFiber.push({ x: bx - nx * open, y: by - ny * open });
-        upperInk.push({ x: bx + nx * (open + coreOffset), y: by + ny * (open + coreOffset) });
-        lowerInk.push({ x: bx - nx * (open + coreOffset), y: by - ny * (open + coreOffset) });
+        upperFiberX[i] = bx + nx * open;
+        upperFiberY[i] = by + ny * open;
+        lowerFiberX[i] = bx - nx * open;
+        lowerFiberY[i] = by - ny * open;
+        upperInkX[i] = bx + nx * (open + coreOffset);
+        upperInkY[i] = by + ny * (open + coreOffset);
+        lowerInkX[i] = bx - nx * (open + coreOffset);
+        lowerInkY[i] = by - ny * (open + coreOffset);
       }
 
-      // Spawn fiber specks at the moving rip point
-      const tipIndex = Math.min(SEAM_STEPS, Math.max(0, Math.round(rip * SEAM_STEPS)));
+      const tipIndex = Math.min(seamSteps, Math.max(0, Math.round(rip * seamSteps)));
       if (rip > 0.03 && rip < 0.99 && rip - lastSpawnRip >= 0.028) {
         lastSpawnRip = rip;
         const tp = seam[tipIndex];
@@ -274,12 +305,16 @@ export function PageTearIntro() {
       }
 
       const peelDist = Math.pow(split, 1.25) * diag * 0.68;
-      const peelAngle = split * 0.19; // ~11 deg outward peel rotation
+      const peelAngle = split * 0.19;
+      const cacheDrawW = width + cacheExtra * 2;
+      const cacheDrawH = height + cacheExtra * 2;
 
       const drawHalf = (isUpper: boolean) => {
         const sign = isUpper ? 1 : -1;
-        const fiberPts = isUpper ? upperFiber : lowerFiber;
-        const inkPts = isUpper ? upperInk : lowerInk;
+        const fx = isUpper ? upperFiberX : lowerFiberX;
+        const fy = isUpper ? upperFiberY : lowerFiberY;
+        const ix = isUpper ? upperInkX : lowerInkX;
+        const iy = isUpper ? upperInkY : lowerInkY;
 
         ctx.save();
         ctx.globalAlpha = state.fade;
@@ -293,37 +328,48 @@ export function PageTearIntro() {
           ctx.translate(-pivotX, -pivotY);
         }
 
-        const buildSheetPath = (pts: Array<{ x: number; y: number }>) => {
+        const buildSheetPath = (px: Float32Array, py: Float32Array) => {
           ctx.beginPath();
           if (isUpper) {
-            ctx.moveTo(pts[0].x, pts[0].y);
+            ctx.moveTo(px[0], py[0]);
             ctx.lineTo(width + pad, -pad);
             ctx.lineTo(width + pad, height + pad);
-            ctx.lineTo(pts[SEAM_STEPS].x, pts[SEAM_STEPS].y);
-            for (let i = SEAM_STEPS - 1; i >= 0; i--) {
-              ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.lineTo(px[seamSteps], py[seamSteps]);
+            for (let i = seamSteps - 1; i >= 0; i--) {
+              ctx.lineTo(px[i], py[i]);
             }
           } else {
-            ctx.moveTo(pts[0].x, pts[0].y);
-            for (let i = 1; i <= SEAM_STEPS; i++) {
-              ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.moveTo(px[0], py[0]);
+            for (let i = 1; i <= seamSteps; i++) {
+              ctx.lineTo(px[i], py[i]);
             }
             ctx.lineTo(-pad, height + pad);
-            ctx.lineTo(-pad, pts[0].y);
+            ctx.lineTo(-pad, py[0]);
           }
           ctx.closePath();
         };
 
-        // Cast drop shadow onto the live webpage underneath as the tear opens
-        if (rip > 0.01) {
+        // Soft cast shadow concentrated along the open tear edge (avoids full-screen shadowBlur).
+        if (rip > 0.01 && tipIndex > 0) {
+          const offX = -nx * sign * (4 + split * 12) * seamScale;
+          const offY = -ny * sign * (4 + split * 12) * seamScale + 8 * seamScale;
           ctx.save();
-          buildSheetPath(fiberPts);
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-          ctx.shadowBlur = (24 + split * 20) * Math.max(0.75, seamScale);
-          ctx.shadowOffsetX = -nx * sign * (4 + split * 12) * seamScale;
-          ctx.shadowOffsetY = -ny * sign * (4 + split * 12) * seamScale + 8 * seamScale;
-          ctx.fillStyle = '#050507';
-          ctx.fill();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(fx[0] + offX, fy[0] + offY);
+          for (let i = 1; i <= tipIndex; i++) {
+            ctx.lineTo(fx[i] + offX, fy[i] + offY);
+          }
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+          ctx.lineWidth = (40 + split * 24) * Math.max(0.75, seamScale);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.lineWidth = (22 + split * 14) * Math.max(0.75, seamScale);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.56)';
+          ctx.lineWidth = 10 * Math.max(0.75, seamScale);
+          ctx.stroke();
           ctx.restore();
         }
 
@@ -331,12 +377,12 @@ export function PageTearIntro() {
         if (tipIndex > 0) {
           ctx.save();
           ctx.beginPath();
-          ctx.moveTo(fiberPts[0].x, fiberPts[0].y);
+          ctx.moveTo(fx[0], fy[0]);
           for (let i = 1; i <= tipIndex; i++) {
-            ctx.lineTo(fiberPts[i].x, fiberPts[i].y);
+            ctx.lineTo(fx[i], fy[i]);
           }
           for (let i = tipIndex; i >= 0; i--) {
-            ctx.lineTo(inkPts[i].x, inkPts[i].y);
+            ctx.lineTo(ix[i], iy[i]);
           }
           ctx.closePath();
           const coreGrad = ctx.createLinearGradient(0, 0, width * rip, height * rip);
@@ -348,17 +394,21 @@ export function PageTearIntro() {
           ctx.restore();
         }
 
-        // Clipped dark paper sheet + textured artwork + curled lip catchlight
+        // Clipped dark paper sheet + pre-rendered cached artwork + curled lip catchlight
         ctx.save();
-        buildSheetPath(inkPts);
+        buildSheetPath(ix, iy);
         ctx.clip();
-        drawSheetArtwork(pad);
+        ctx.fillStyle = '#070709';
+        ctx.fillRect(-pad * 1.4, -pad * 1.4, width + pad * 2.8, height + pad * 2.8);
+        if (cacheCtx) {
+          ctx.drawImage(sheetCache, -cacheExtra, -cacheExtra, cacheDrawW, cacheDrawH);
+        }
 
         if (tipIndex > 1) {
           ctx.beginPath();
-          ctx.moveTo(inkPts[0].x, inkPts[0].y);
+          ctx.moveTo(ix[0], iy[0]);
           for (let i = 1; i <= tipIndex; i++) {
-            ctx.lineTo(inkPts[i].x, inkPts[i].y);
+            ctx.lineTo(ix[i], iy[i]);
           }
           ctx.strokeStyle = 'rgba(239, 233, 223, 0.16)';
           ctx.lineWidth = 3 * Math.max(0.75, seamScale);
@@ -375,7 +425,7 @@ export function PageTearIntro() {
 
       // Subtle pre-tear tension hairline right ahead of the moving rip tip
       if (rip > 0.01 && rip < 0.96) {
-        const aheadEnd = Math.min(SEAM_STEPS, tipIndex + 10);
+        const aheadEnd = Math.min(seamSteps, tipIndex + 10);
         if (aheadEnd > tipIndex) {
           ctx.save();
           ctx.beginPath();
@@ -429,12 +479,10 @@ export function PageTearIntro() {
     };
 
     const handleResize = () => {
-      syncSize();
-      render();
+      if (syncSize()) render();
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(canvas);
-    window.addEventListener('resize', handleResize);
 
     render();
 
@@ -454,10 +502,9 @@ export function PageTearIntro() {
 
     return () => {
       resizeObserver.disconnect();
-      window.removeEventListener('resize', handleResize);
       ctxGsap.revert();
     };
-  }, [done]);
+  }, [done, tier]);
 
   if (done) return null;
 

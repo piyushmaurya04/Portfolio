@@ -106,9 +106,14 @@ const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
   lerp(a[2], b[2], t),
 ];
 
+let cachedProgress = Number.NaN;
+let cachedState: SceneState = KEYFRAMES.hero;
+
 /** Interpolate the full scene state for a normalized scroll progress (0..1). */
-export function sampleScene(progress: number): SceneState {
+export function sampleScene(progress: number): Readonly<SceneState> {
   const p = Math.min(Math.max(progress, 0), 1);
+  if (p === cachedProgress) return cachedState;
+
   let lower = SECTIONS[0];
   let upper = SECTIONS[SECTIONS.length - 1];
   for (let i = 0; i < SECTIONS.length - 1; i++) {
@@ -122,7 +127,8 @@ export function sampleScene(progress: number): SceneState {
   const t = smoothstep((p - lower.at) / span);
   const a = KEYFRAMES[lower.id];
   const b = KEYFRAMES[upper.id];
-  return {
+  cachedProgress = p;
+  cachedState = {
     camPos: lerp3(a.camPos, b.camPos, t),
     camTarget: lerp3(a.camTarget, b.camTarget, t),
     modelPos: lerp3(a.modelPos, b.modelPos, t),
@@ -135,6 +141,7 @@ export function sampleScene(progress: number): SceneState {
     glowPos: lerp3(a.glowPos, b.glowPos, t),
     glowScale: lerp(a.glowScale, b.glowScale, t),
   };
+  return cachedState;
 }
 
 /** Returns a named composition directly when a section needs a hard scene lock. */

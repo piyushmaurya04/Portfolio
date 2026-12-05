@@ -21,30 +21,35 @@ export function ProjectsScene() {
 
   useEffect(() => {
     const track = trackRef.current;
-    if (!track || window.matchMedia('(min-width: 1024px)').matches) return;
+    if (!track) return;
 
     const cards = gsap.utils.toArray<HTMLElement>(track.querySelectorAll('.proj-card-motion'));
     if (cards.length === 0) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      gsap.set(cards, { opacity: 1, y: 0 });
+      gsap.set(cards, { opacity: 1, x: 0, y: 0, clearProps: 'transform' });
       return;
     }
 
-    const directions = [{ y: -56 }, { x: 72 }, { y: 56 }, { x: -72 }];
-    const context = gsap.context(() => {
+    const mm = gsap.matchMedia();
+    mm.add('(max-width: 1023px)', () => {
+      const directions = [{ y: -56 }, { x: 72 }, { y: 56 }, { x: -72 }];
       cards.forEach((card, index) => gsap.set(card, { autoAlpha: 0, ...directions[index % directions.length] }));
 
       const timeline = gsap.timeline({
         scrollTrigger: { trigger: track, start: 'top 82%', once: true },
       });
       cards.forEach((card) => {
-        timeline.to(card, { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out' }, '+=0.03');
+        timeline.to(
+          card,
+          { autoAlpha: 1, x: 0, y: 0, duration: 0.35, ease: 'power3.out', clearProps: 'transform' },
+          '+=0.03',
+        );
       });
-    }, track);
+    });
 
     return () => {
-      context.revert();
+      mm.revert();
     };
   }, []);
 
