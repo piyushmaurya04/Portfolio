@@ -57,27 +57,46 @@ function createPaperPattern(
   const tctx = tile.getContext('2d');
   if (!tctx) return { pattern: null, release: () => {} };
 
+  // Batch fills by color so Canvas2D sets fillStyle twice instead of dotCount times.
+  tctx.fillStyle = 'rgba(239, 233, 223, 0.025)';
   for (let i = 0; i < dotCount; i++) {
-    const x = hash(i * 3.1 + 1) * size;
-    const y = hash(i * 5.7 + 2) * size;
-    const light = hash(i * 7.3) > 0.52;
-    tctx.fillStyle = light ? 'rgba(239, 233, 223, 0.025)' : 'rgba(0, 0, 0, 0.24)';
-    tctx.fillRect(x, y, 1.3, 1.3);
+    if (hash(i * 7.3) > 0.52) {
+      tctx.fillRect(hash(i * 3.1 + 1) * size, hash(i * 5.7 + 2) * size, 1.3, 1.3);
+    }
+  }
+  tctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+  for (let i = 0; i < dotCount; i++) {
+    if (hash(i * 7.3) <= 0.52) {
+      tctx.fillRect(hash(i * 3.1 + 1) * size, hash(i * 5.7 + 2) * size, 1.3, 1.3);
+    }
   }
 
   const lineCount = Math.round(dotCount * 0.045);
   tctx.lineWidth = 0.6;
-  for (let i = 0; i < lineCount; i++) {
+  tctx.strokeStyle = 'rgba(201, 168, 106, 0.03)';
+  tctx.beginPath();
+  for (let i = 0; i < lineCount; i += 3) {
     const x = hash(i * 11.3 + 9) * size;
     const y = hash(i * 17.9 + 4) * size;
     const len = 6 + hash(i * 23.1) * 14;
     const ang = hash(i * 31.7) * Math.PI * 2;
-    tctx.strokeStyle = i % 3 === 0 ? 'rgba(201, 168, 106, 0.03)' : 'rgba(239, 233, 223, 0.022)';
-    tctx.beginPath();
     tctx.moveTo(x, y);
     tctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    tctx.stroke();
   }
+  tctx.stroke();
+
+  tctx.strokeStyle = 'rgba(239, 233, 223, 0.022)';
+  tctx.beginPath();
+  for (let i = 0; i < lineCount; i++) {
+    if (i % 3 === 0) continue;
+    const x = hash(i * 11.3 + 9) * size;
+    const y = hash(i * 17.9 + 4) * size;
+    const len = 6 + hash(i * 23.1) * 14;
+    const ang = hash(i * 31.7) * Math.PI * 2;
+    tctx.moveTo(x, y);
+    tctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+  }
+  tctx.stroke();
 
   return {
     pattern: ctx.createPattern(tile, 'repeat'),
@@ -236,10 +255,11 @@ export const PageTearIntro = memo(function PageTearIntro({
       cacheCtx.stroke();
     };
 
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const nextWidth = rect.width || window.innerWidth;
-      const nextHeight = rect.height || window.innerHeight;
+    const syncSize = (measured?: { width: number; height: number }) => {
+      // Avoid calling getBoundingClientRect() synchronously inside useLayoutEffect on mount
+      // (it forces full-document Layout before FCP); ResizeObserver delivers exact contentRect next.
+      const nextWidth = measured && measured.width > 0 ? measured.width : window.innerWidth;
+      const nextHeight = measured && measured.height > 0 ? measured.height : window.innerHeight;
       const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 
       // Ignore insignificant mobile browser-toolbar height fluctuations during the 1.7s intro.
@@ -559,8 +579,9 @@ export const PageTearIntro = memo(function PageTearIntro({
       });
     }
 
-    const handleResize = () => {
-      if (syncSize()) render();
+    const handleResize = (entries: ResizeObserverEntry[]) => {
+      const box = entries[0]?.contentRect;
+      if (syncSize(box ? { width: box.width, height: box.height } : undefined)) render();
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(canvas);

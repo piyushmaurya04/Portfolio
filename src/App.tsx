@@ -21,7 +21,7 @@ import { notifyStoreState, scrollStore } from './animation/scrollStore';
 import {
   applyQualityAttribute,
   detectDeviceProfile,
-  probeWebGL,
+  supportsWebGLContext,
   type QualityTier,
 } from './lib/deviceTier';
 import { markStartupPhase } from './lib/perfDiagnostics';
@@ -53,13 +53,14 @@ const PortfolioSections = memo(function PortfolioSections() {
 interface SectionChromeProps {
   isDesktop: boolean;
   webglReady: boolean;
+  onSoftwareRenderer: () => void;
 }
 
 /**
  * Isolates reactive active-section state so scroll crossings only re-render
  * navigation chrome and the WebGL z-index wrapper, never the 7 scene subtrees.
  */
-function SectionSyncedChrome({ isDesktop, webglReady }: SectionChromeProps) {
+function SectionSyncedChrome({ isDesktop, webglReady, onSoftwareRenderer }: SectionChromeProps) {
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
 
@@ -99,7 +100,11 @@ function SectionSyncedChrome({ isDesktop, webglReady }: SectionChromeProps) {
       {webglReady && isDesktop && (
         <SceneErrorBoundary>
           <Suspense fallback={null}>
-            <WebGLScene simplified={false} elevated={active === 3} />
+            <WebGLScene
+              simplified={false}
+              elevated={active === 3}
+              onSoftwareRenderer={onSoftwareRenderer}
+            />
           </Suspense>
         </SceneErrorBoundary>
       )}
@@ -151,22 +156,23 @@ export default function App() {
     };
   }, []);
 
-  // Only probe/load WebGL on desktop viewports, scheduled right after initial frame paint
-  // so first paint & intro setup run uncontended while the laptop prepares in time for reveal.
+  // Pre-fetch WebGL chunks immediately in parallel on desktop, then mount the Canvas right
+  // after initial frame paint so first paint runs uncontended while the laptop prepares in time.
   useEffect(() => {
     if (!isDesktop) return;
+
+    const available = supportsWebGLContext();
+    if (available) {
+      void loadWebGLScene();
+    }
 
     let cancelled = false;
     const raf = requestAnimationFrame(() => {
       if (cancelled) return;
-      const webgl = probeWebGL();
-      if (webgl.available) {
-        void loadWebGLScene();
-      }
       setWebglState({
         checked: true,
-        available: webgl.available,
-        software: webgl.software,
+        available,
+        software: false,
       });
     });
 
@@ -175,6 +181,10 @@ export default function App() {
       cancelAnimationFrame(raf);
     };
   }, [isDesktop]);
+
+  const handleSoftwareRenderer = useCallback(() => {
+    setWebglState((prev) => (prev.software ? prev : { ...prev, software: true }));
+  }, []);
 
   useSmoothScroll(reducedMotion, effectiveTier, profile.coarsePointer);
   useKeyboardNav(useCallback(() => scrollStore.active, []));
@@ -219,6 +229,7 @@ export default function App() {
       <SectionSyncedChrome
         isDesktop={isDesktop}
         webglReady={webglState.checked && webglState.available}
+        onSoftwareRenderer={handleSoftwareRenderer}
       />
 
       <MemoKeyboardHint />

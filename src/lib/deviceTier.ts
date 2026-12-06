@@ -33,7 +33,7 @@ function disposeTestContext(gl: WebGLRenderingContext | WebGL2RenderingContext |
   }
 }
 
-function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+export function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   try {
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
     if (debugInfo) {
@@ -45,6 +45,11 @@ function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext):
   } catch {
     return false;
   }
+}
+
+/** Fast WebGL API presence check that avoids creating a throwaway WebGL context. */
+export function supportsWebGLContext(): boolean {
+  return typeof window !== 'undefined' && (Boolean(window.WebGL2RenderingContext) || Boolean(window.WebGLRenderingContext));
 }
 
 let cachedProbe: WebGLProbeResult | null = null;
