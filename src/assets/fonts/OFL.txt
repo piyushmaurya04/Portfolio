@@ -1,0 +1,5 @@
+Fonts bundled in this directory:
+- Libre Baskerville (Pablo Impallari & Rodrigo Fuenzalida) — SIL Open Font License 1.1
+- Poppins (Indian Type Foundry & Jonny Pinhorn) — SIL Open Font License 1.1
+
+License text: https://scripts.sil.org/OFL
