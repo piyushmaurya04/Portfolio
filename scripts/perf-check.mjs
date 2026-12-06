@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 const DIST = path.resolve('dist');
 const INDEX_HTML = path.join(DIST, 'index.html');
 const ASSETS_DIR = path.join(DIST, 'assets');
+const ORIGINAL_GLB = path.join(DIST, 'models', 'developer.glb');
 
 if (!fs.existsSync(INDEX_HTML) || !fs.existsSync(ASSETS_DIR)) {
   console.error('dist/ not found. Run `npm run build` first.');
@@ -52,10 +53,15 @@ if (!entryMatch) {
   }
 }
 
-// 4. Verify content-hashed GLB asset exists in dist/assets
-const glbAssets = assetFiles.filter((f) => /^developer-laptop-.*\.glb$/.test(f));
-if (glbAssets.length !== 1) {
-  failures.push(`Expected 1 hashed developer-laptop-*.glb in dist/assets, found: ${glbAssets.join(', ')}`);
+// 4. Verify the unmodified original /models/developer.glb exists in dist/models (cached via netlify.toml)
+//    and no regressed developer-laptop-*.glb asset is bundled.
+const glbExists = fs.existsSync(ORIGINAL_GLB);
+if (!glbExists) {
+  failures.push('Expected original dist/models/developer.glb to exist');
+}
+const legacyGlbAssets = assetFiles.filter((f) => /^developer-laptop-.*\.glb$/.test(f));
+if (legacyGlbAssets.length > 0) {
+  failures.push(`Unexpected merged GLB asset(s) in dist/assets: ${legacyGlbAssets.join(', ')}`);
 }
 
 // 5. Verify critical initial JS gzip budget (entry + react + gsap <= 135 KB)
@@ -74,7 +80,7 @@ if (criticalGzip > 135 * 1024) {
 console.log('=== Performance Bundle Budget Check ===');
 console.log('Modulepreloads:', preloadMatches.join(', '));
 console.log('Preloaded fonts:', fontPreloads.join(', '));
-console.log('Hashed GLB:', glbAssets.join(', '));
+console.log('Original GLB:', glbExists ? `models/developer.glb (${fs.statSync(ORIGINAL_GLB).size} B)` : 'MISSING');
 console.log(
   `Critical non-3D JS (index + react + gsap): ${(criticalRaw / 1024).toFixed(2)} KB raw | ${(criticalGzip / 1024).toFixed(2)} KB gzip`,
 );
@@ -84,4 +90,4 @@ if (failures.length) {
   for (const err of failures) console.error(' -', err);
   process.exit(1);
 }
-console.log('\nPASS: All bundle isolation, font preload, hashed GLB, and JS budget checks passed.');
+console.log('\nPASS: All bundle isolation, font preload, original GLB, and JS budget checks passed.');
