@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "perf:check": "node scripts/perf-check.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",
@@ -16,7 +17,6 @@
     "gsap": "^3.12.5",
     "lenis": "^1.1.17",
     "lucide-react": "^0.454.0",
-    "nodemailer": "^7.0.6",
     "postprocessing": "^6.36.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
