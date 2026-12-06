@@ -33,7 +33,7 @@ function disposeTestContext(gl: WebGLRenderingContext | WebGL2RenderingContext |
   }
 }
 
-function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+export function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   try {
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
     if (debugInfo) {
@@ -45,6 +45,11 @@ function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext):
   } catch {
     return false;
   }
+}
+
+/** Fast WebGL API presence check that avoids creating a throwaway WebGL context. */
+export function supportsWebGLContext(): boolean {
+  return typeof window !== 'undefined' && (Boolean(window.WebGL2RenderingContext) || Boolean(window.WebGLRenderingContext));
 }
 
 let cachedProbe: WebGLProbeResult | null = null;
@@ -89,8 +94,14 @@ export function probeWebGL(): WebGLProbeResult {
   return cachedProbe;
 }
 
+export interface DetectDeviceProfileOptions {
+  /** Skip creating temporary WebGL probe contexts when the canvas will not mount (e.g. mobile). */
+  probeWebGL?: boolean;
+}
+
 /** Classifies hardware, network, and motion preferences into a quality tier. */
-export function detectDeviceProfile(): DeviceProfile {
+export function detectDeviceProfile(options: DetectDeviceProfileOptions = {}): DeviceProfile {
+  const shouldProbeWebGL = options.probeWebGL ?? true;
   if (typeof window === 'undefined') {
     return {
       tier: 'high',
@@ -110,7 +121,7 @@ export function detectDeviceProfile(): DeviceProfile {
   const slowNetwork = effectiveType === 'slow-2g' || effectiveType === '2g';
   const memory = nav.deviceMemory;
   const cores = nav.hardwareConcurrency;
-  const webgl = probeWebGL();
+  const webgl = shouldProbeWebGL ? probeWebGL() : { available: false, software: false };
 
   let tier: QualityTier = 'high';
   if (

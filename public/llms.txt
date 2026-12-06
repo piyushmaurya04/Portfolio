@@ -12,7 +12,7 @@ Piyush Maurya specializes in backend systems, event-driven architecture, and ent
   - **Security & Code Quality:** Remediated 150+ unique vulnerabilities across 14 enterprise applications (SAST, DAST, SCA), upgraded Spring Framework to resolve CVE-2024-38816, and maintained SonarQube quality gates.
 
 ## Featured Projects
-- **Smylio (Tenant Owner Management):** https://smylio.onrender.com (Source: https://github.com/piyushmaurya04/Smylio/) — Owner-managed property platform in Java, Spring Boot, Spring Data JPA, Hibernate, and MySQL with an idempotent anniversary-based rent-billing engine and server-side financial state machine.
+- **Smylio (Tenant–Owner Management):** https://smylio.onrender.com (Source: https://github.com/piyushmaurya04/Smylio/) — Closed dual-role landlord–tenant operations platform in Java 17, Spring Boot 3, Spring Security, PostgreSQL, React 18, TypeScript, Bucket4j, and Docker featuring instant workspace switching, rotating refresh-cookie JWT auth, concurrency-safe leases, and deterministic IST arrears billing.
 - **Ledger (Expense Tracker):** https://ledger-mlrg.onrender.com/ (Source: https://github.com/piyushmaurya04/Expense-Tracker) — Personal finance tracker for income, expenses, monthly budgets, and spending analytics.
 - **Weather Application:** https://github.com/piyushmaurya04/Weather-project — Java JSP/Servlets backend with responsive HTML/CSS/JS frontend.
 

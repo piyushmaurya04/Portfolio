@@ -19,13 +19,13 @@ export const achievements: Achievement[] = [
   },
   {
     title: 'LeetCode',
-    meta: '150+ solved',
-    detail: 'Arrays, trees, graphs, dynamic programming and sorting across 150+ DSA problems.',
+    meta: '200+ solved',
+    detail: 'Arrays, trees, graphs, dynamic programming and sorting across 200+ DSA problems.',
   },
   {
     title: 'Competitive Coding',
-    meta: 'Java Gold 5★ · 2★',
-    detail: 'Gold badge in Java on HackerRank and 2★ rating (1565) on CodeChef, demonstrating strong algorithmic problem-solving.',
+    meta: 'Java Gold 5★ · 3★',
+    detail: 'Gold badge in Java on HackerRank and 3★ rating (1614) on CodeChef, demonstrating strong algorithmic problem-solving.',
   },
 ];
 
