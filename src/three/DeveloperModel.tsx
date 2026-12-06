@@ -1,20 +1,20 @@
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { sampleScene, HERO_STATE } from '../animation/sceneConfig';
 import { scrollStore } from '../animation/scrollStore';
+import MODEL_URL from '../assets/developer-laptop.glb';
 
-const MODEL_URL = '/models/developer.glb';
 const TARGET_SIZE = 2.75;
 const DEG = Math.PI / 180;
 
 /**
- * The persistent hero object. The GLB is oriented, centered and normalized once,
+ * The persistent hero object. The GLB ships with pre-grouped material meshes
+ * and exact precomputed vertex normals; oriented, centered and normalized once,
  * then its group is driven every frame from the sampled scene state.
- * Geometry ships without normals, so they are computed on load.
  */
-export function DeveloperModel() {
+export const DeveloperModel = memo(function DeveloperModel() {
   const { scene } = useGLTF(MODEL_URL);
   const pivot = useRef<THREE.Group>(null);
 
@@ -27,7 +27,9 @@ export function DeveloperModel() {
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
-      mesh.geometry.computeVertexNormals();
+      if (!mesh.geometry.hasAttribute('normal')) {
+        mesh.geometry.computeVertexNormals();
+      }
 
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const raw of materials) {
@@ -92,6 +94,6 @@ export function DeveloperModel() {
       <primitive object={prepared} />
     </group>
   );
-}
+});
 
 useGLTF.preload(MODEL_URL);

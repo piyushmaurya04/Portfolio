@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { sampleScene, HERO_STATE } from '../animation/sceneConfig';
@@ -8,7 +8,7 @@ const target = new THREE.Vector3();
 const desired = new THREE.Vector3();
 
 /** Drives the default camera from the sampled scene state with light damping and pointer parallax. */
-export function CameraRig() {
+export const CameraRig = memo(function CameraRig() {
   const { camera } = useThree();
   const smoothed = useRef(false);
   const pointer = useRef({ targetX: 0, targetY: 0, x: 0, y: 0 });
@@ -32,7 +32,8 @@ export function CameraRig() {
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const s = scrollStore.reducedMotion ? HERO_STATE : sampleScene(scrollStore.modelProgress);
     const p = pointer.current;
 
@@ -59,4 +60,4 @@ export function CameraRig() {
   });
 
   return null;
-}
+});
