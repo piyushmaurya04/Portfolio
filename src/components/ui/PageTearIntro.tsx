@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { personal } from '../../data/personal';
 import type { QualityTier } from '../../lib/deviceTier';
@@ -23,8 +23,6 @@ interface FiberParticle {
   gilt: boolean;
 }
 
-const MAX_FIBERS = 96;
-
 const hash = (n: number): number => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -45,99 +43,56 @@ function createSeamProfile(steps: number): SeamPoint[] {
   });
 }
 
-function createPaperPattern(
-  ctx: CanvasRenderingContext2D,
-  dotCount: number,
-): { pattern: CanvasPattern | null; release: () => void } {
-  if (dotCount <= 0) return { pattern: null, release: () => {} };
+function createPaperPattern(ctx: CanvasRenderingContext2D, dotCount: number): CanvasPattern | null {
+  if (dotCount <= 0) return null;
   const size = 180;
   const tile = document.createElement('canvas');
   tile.width = size;
   tile.height = size;
   const tctx = tile.getContext('2d');
-  if (!tctx) return { pattern: null, release: () => {} };
+  if (!tctx) return null;
 
-  // Batch fills by color so Canvas2D sets fillStyle twice instead of dotCount times.
-  tctx.fillStyle = 'rgba(239, 233, 223, 0.025)';
   for (let i = 0; i < dotCount; i++) {
-    if (hash(i * 7.3) > 0.52) {
-      tctx.fillRect(hash(i * 3.1 + 1) * size, hash(i * 5.7 + 2) * size, 1.3, 1.3);
-    }
-  }
-  tctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-  for (let i = 0; i < dotCount; i++) {
-    if (hash(i * 7.3) <= 0.52) {
-      tctx.fillRect(hash(i * 3.1 + 1) * size, hash(i * 5.7 + 2) * size, 1.3, 1.3);
-    }
+    const x = hash(i * 3.1 + 1) * size;
+    const y = hash(i * 5.7 + 2) * size;
+    const light = hash(i * 7.3) > 0.52;
+    tctx.fillStyle = light ? 'rgba(239, 233, 223, 0.025)' : 'rgba(0, 0, 0, 0.24)';
+    tctx.fillRect(x, y, 1.3, 1.3);
   }
 
   const lineCount = Math.round(dotCount * 0.045);
   tctx.lineWidth = 0.6;
-  tctx.strokeStyle = 'rgba(201, 168, 106, 0.03)';
-  tctx.beginPath();
-  for (let i = 0; i < lineCount; i += 3) {
-    const x = hash(i * 11.3 + 9) * size;
-    const y = hash(i * 17.9 + 4) * size;
-    const len = 6 + hash(i * 23.1) * 14;
-    const ang = hash(i * 31.7) * Math.PI * 2;
-    tctx.moveTo(x, y);
-    tctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-  }
-  tctx.stroke();
-
-  tctx.strokeStyle = 'rgba(239, 233, 223, 0.022)';
-  tctx.beginPath();
   for (let i = 0; i < lineCount; i++) {
-    if (i % 3 === 0) continue;
     const x = hash(i * 11.3 + 9) * size;
     const y = hash(i * 17.9 + 4) * size;
     const len = 6 + hash(i * 23.1) * 14;
     const ang = hash(i * 31.7) * Math.PI * 2;
+    tctx.strokeStyle = i % 3 === 0 ? 'rgba(201, 168, 106, 0.03)' : 'rgba(239, 233, 223, 0.022)';
+    tctx.beginPath();
     tctx.moveTo(x, y);
     tctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    tctx.stroke();
   }
-  tctx.stroke();
 
-  return {
-    pattern: ctx.createPattern(tile, 'repeat'),
-    release: () => {
-      tile.width = 0;
-      tile.height = 0;
-    },
-  };
+  return ctx.createPattern(tile, 'repeat');
 }
 
 interface PageTearIntroProps {
   tier?: QualityTier;
-  onStart?: () => void;
-  onComplete?: () => void;
 }
 
 /**
  * Diagonal paper-tearing entrance reveal from top-left to bottom-right,
- * driven by GSAP with pre-cached sheet artwork, zero-allocation seam buffers
- * and fiber pool, fast layered tear shadows, and dual sheet peel-away.
+ * driven by GSAP with pre-cached sheet artwork, zero-allocation seam buffers,
+ * fast layered tear shadows, flying fibers, and dual sheet peel-away.
  */
-export const PageTearIntro = memo(function PageTearIntro({
-  tier = 'high',
-  onStart,
-  onComplete,
-}: PageTearIntroProps) {
+export function PageTearIntro({ tier = 'high' }: PageTearIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const onStartRef = useRef(onStart);
-  const onCompleteRef = useRef(onComplete);
-  onStartRef.current = onStart;
-  onCompleteRef.current = onComplete;
-
   const [done, setDone] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false,
   );
-
-  useEffect(() => {
-    if (done) onCompleteRef.current?.();
-  }, [done]);
 
   useLayoutEffect(() => {
     if (done) return;
@@ -149,30 +104,13 @@ export const PageTearIntro = memo(function PageTearIntro({
       return;
     }
 
-    onStartRef.current?.();
-
     const seamSteps = tier === 'low' ? 88 : 148;
     const maxDpr = tier === 'high' ? 2 : tier === 'balanced' ? 1.5 : 1;
     const patternDots = tier === 'low' ? 0 : tier === 'balanced' ? 400 : 900;
 
     const seam = createSeamProfile(seamSteps);
-    const { pattern, release: releasePatternTile } = createPaperPattern(ctx, patternDots);
-
-    // Pre-allocated fiber particle pool avoids per-frame object allocations and array splices.
-    const fiberPool: FiberParticle[] = Array.from({ length: MAX_FIBERS }, () => ({
-      x: 0,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      length: 0,
-      thickness: 1,
-      angle: 0,
-      spin: 0,
-      life: 0,
-      maxLife: 1,
-      gilt: false,
-    }));
-    let activeFibers = 0;
+    const pattern = createPaperPattern(ctx, patternDots);
+    const fibers: FiberParticle[] = [];
 
     // Pre-allocated typed buffers eliminate per-frame object allocations during animation.
     const count = seamSteps + 1;
@@ -193,8 +131,6 @@ export const PageTearIntro = memo(function PageTearIntro({
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     let cacheExtra = 0;
-    let fontLoadedAtDraw = false;
-    let disposed = false;
 
     const rebuildSheetCache = () => {
       if (!cacheCtx) return;
@@ -237,10 +173,6 @@ export const PageTearIntro = memo(function PageTearIntro({
       const fontSize = Math.round(Math.min(Math.max(Math.min(width, height) * 0.075, 30), 44));
       const ruleHalf = Math.round(fontSize * 0.6);
 
-      fontLoadedAtDraw =
-        typeof document !== 'undefined' &&
-        Boolean(document.fonts?.check(`400 ${fontSize}px "Libre Baskerville"`));
-
       cacheCtx.textAlign = 'center';
       cacheCtx.textBaseline = 'middle';
       cacheCtx.fillStyle = 'rgba(239, 233, 223, 0.78)';
@@ -255,23 +187,11 @@ export const PageTearIntro = memo(function PageTearIntro({
       cacheCtx.stroke();
     };
 
-    const syncSize = (measured?: { width: number; height: number }) => {
-      // Avoid calling getBoundingClientRect() synchronously inside useLayoutEffect on mount
-      // (it forces full-document Layout before FCP); ResizeObserver delivers exact contentRect next.
-      const nextWidth = measured && measured.width > 0 ? measured.width : window.innerWidth;
-      const nextHeight = measured && measured.height > 0 ? measured.height : window.innerHeight;
+    const syncSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const nextWidth = rect.width || window.innerWidth;
+      const nextHeight = rect.height || window.innerHeight;
       const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-
-      // Ignore insignificant mobile browser-toolbar height fluctuations during the 1.7s intro.
-      if (
-        sheetCache.width > 0 &&
-        nextWidth === width &&
-        nextDpr === dpr &&
-        Math.abs(nextHeight - height) < 100
-      ) {
-        return false;
-      }
-
       const nextW = Math.max(1, Math.round(nextWidth * nextDpr));
       const nextH = Math.max(1, Math.round(nextHeight * nextDpr));
       const changed =
@@ -301,31 +221,29 @@ export const PageTearIntro = memo(function PageTearIntro({
 
     let lastSpawnRip = 0.02;
     let lastTime = performance.now();
-    let spawnCounter = 0;
 
     const spawnFibers = (x: number, y: number, nx: number, ny: number, scale: number) => {
       const spawnCount = tier === 'low' ? 1 : 2;
       for (let k = 0; k < spawnCount; k++) {
-        if (activeFibers >= MAX_FIBERS) return;
         const sign = k % 2 === 0 ? 1 : -1;
-        const seed = spawnCounter * 19 + Math.round(x + y);
-        spawnCounter += 1;
+        const seed = fibers.length * 19 + Math.round(x + y);
         const speed = (32 + hash(seed) * 85) * scale;
         const spread = (hash(seed + 1) - 0.5) * 1.1;
         const dirX = nx * sign + ny * spread;
         const dirY = ny * sign - nx * spread;
-        const f = fiberPool[activeFibers++];
-        f.x = x;
-        f.y = y;
-        f.vx = dirX * speed;
-        f.vy = dirY * speed - 10 * scale;
-        f.length = (4 + hash(seed + 2) * 7) * scale;
-        f.thickness = (0.9 + hash(seed + 3) * 1.0) * Math.max(0.85, scale);
-        f.angle = hash(seed + 4) * Math.PI * 2;
-        f.spin = (hash(seed + 5) - 0.5) * 8;
-        f.life = 0;
-        f.maxLife = 0.45 + hash(seed + 6) * 0.4;
-        f.gilt = hash(seed + 7) > 0.58;
+        fibers.push({
+          x,
+          y,
+          vx: dirX * speed,
+          vy: dirY * speed - 10 * scale,
+          length: (4 + hash(seed + 2) * 7) * scale,
+          thickness: (0.9 + hash(seed + 3) * 1.0) * Math.max(0.85, scale),
+          angle: hash(seed + 4) * Math.PI * 2,
+          spin: (hash(seed + 5) - 0.5) * 8,
+          life: 0,
+          maxLife: 0.45 + hash(seed + 6) * 0.4,
+          gilt: hash(seed + 7) > 0.58,
+        });
       }
     };
 
@@ -390,14 +308,6 @@ export const PageTearIntro = memo(function PageTearIntro({
       const peelAngle = split * 0.19;
       const cacheDrawW = width + cacheExtra * 2;
       const cacheDrawH = height + cacheExtra * 2;
-
-      let sharedCoreGrad: CanvasGradient | null = null;
-      if (tipIndex > 0) {
-        sharedCoreGrad = ctx.createLinearGradient(0, 0, width * rip, height * rip);
-        sharedCoreGrad.addColorStop(0, 'rgba(229, 221, 206, 0.92)');
-        sharedCoreGrad.addColorStop(0.75, 'rgba(209, 193, 165, 0.88)');
-        sharedCoreGrad.addColorStop(1, 'rgba(201, 168, 106, 0.72)');
-      }
 
       const drawHalf = (isUpper: boolean) => {
         const sign = isUpper ? 1 : -1;
@@ -464,7 +374,7 @@ export const PageTearIntro = memo(function PageTearIntro({
         }
 
         // Exposed torn paper core fiber strip along the ripped section
-        if (tipIndex > 0 && sharedCoreGrad) {
+        if (tipIndex > 0) {
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(fx[0], fy[0]);
@@ -475,7 +385,11 @@ export const PageTearIntro = memo(function PageTearIntro({
             ctx.lineTo(ix[i], iy[i]);
           }
           ctx.closePath();
-          ctx.fillStyle = sharedCoreGrad;
+          const coreGrad = ctx.createLinearGradient(0, 0, width * rip, height * rip);
+          coreGrad.addColorStop(0, 'rgba(229, 221, 206, 0.92)');
+          coreGrad.addColorStop(0.75, 'rgba(209, 193, 165, 0.88)');
+          coreGrad.addColorStop(1, 'rgba(201, 168, 106, 0.72)');
+          ctx.fillStyle = coreGrad;
           ctx.fill();
           ctx.restore();
         }
@@ -534,17 +448,12 @@ export const PageTearIntro = memo(function PageTearIntro({
         }
       }
 
-      // Update and render flying paper fiber motes via zero-GC swap-remove pool
-      for (let i = activeFibers - 1; i >= 0; i--) {
-        const f = fiberPool[i];
+      // Update and render flying paper fiber motes
+      for (let i = fibers.length - 1; i >= 0; i--) {
+        const f = fibers[i];
         f.life += dt;
         if (f.life >= f.maxLife) {
-          activeFibers -= 1;
-          if (i !== activeFibers) {
-            const swap = fiberPool[activeFibers];
-            fiberPool[activeFibers] = f;
-            fiberPool[i] = swap;
-          }
+          fibers.splice(i, 1);
           continue;
         }
         f.vx *= 0.95;
@@ -569,19 +478,8 @@ export const PageTearIntro = memo(function PageTearIntro({
       }
     };
 
-    // Refresh cached monogram once Libre Baskerville resolves if initial draw used fallback metrics.
-    if (!fontLoadedAtDraw && typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
-        if (!disposed && !fontLoadedAtDraw && state.globalSplit < 0.95) {
-          rebuildSheetCache();
-          render();
-        }
-      });
-    }
-
-    const handleResize = (entries: ResizeObserverEntry[]) => {
-      const box = entries[0]?.contentRect;
-      if (syncSize(box ? { width: box.width, height: box.height } : undefined)) render();
+    const handleResize = () => {
+      if (syncSize()) render();
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(canvas);
@@ -603,12 +501,8 @@ export const PageTearIntro = memo(function PageTearIntro({
     });
 
     return () => {
-      disposed = true;
       resizeObserver.disconnect();
       ctxGsap.revert();
-      releasePatternTile();
-      sheetCache.width = 0;
-      sheetCache.height = 0;
     };
   }, [done, tier]);
 
@@ -621,4 +515,4 @@ export const PageTearIntro = memo(function PageTearIntro({
       className="pointer-events-none fixed inset-0 z-50 h-full w-full"
     />
   );
-});
+}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -6,13 +6,9 @@ import { SceneSection } from '../components/layout/SceneSection';
 import { Eyebrow } from '../components/typography/Eyebrow';
 import { Reveal } from '../components/typography/Reveal';
 import { ProjectCard } from '../components/projects/ProjectCard';
+import { ProjectModal } from '../components/projects/ProjectModal';
 import { projects } from '../data/projects';
 import type { Project } from '../data/projects';
-
-const loadProjectModal = () => import('../components/projects/ProjectModal');
-const ProjectModal = lazy(() =>
-  loadProjectModal().then((m) => ({ default: m.ProjectModal })),
-);
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,23 +23,12 @@ export function ProjectsScene() {
     const track = trackRef.current;
     if (!track) return;
 
-    const preloadObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          void loadProjectModal();
-          preloadObserver.disconnect();
-        }
-      },
-      { rootMargin: '450px 0px' },
-    );
-    preloadObserver.observe(track);
-
     const cards = gsap.utils.toArray<HTMLElement>(track.querySelectorAll('.proj-card-motion'));
-    if (cards.length === 0) return () => preloadObserver.disconnect();
+    if (cards.length === 0) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       gsap.set(cards, { opacity: 1, x: 0, y: 0, clearProps: 'transform' });
-      return () => preloadObserver.disconnect();
+      return;
     }
 
     const mm = gsap.matchMedia();
@@ -64,7 +49,6 @@ export function ProjectsScene() {
     });
 
     return () => {
-      preloadObserver.disconnect();
       mm.revert();
     };
   }, []);
@@ -120,16 +104,7 @@ export function ProjectsScene() {
           >
             <div className="proj-track" style={{ transform: 'rotateY(-16deg)' }}>
               {projects.map((p, i) => (
-                <div
-                  key={p.id}
-                  className="proj-item"
-                  onMouseEnter={() => {
-                    setHoveredIndex(i);
-                    void loadProjectModal();
-                  }}
-                  onFocus={() => void loadProjectModal()}
-                  onPointerDown={() => void loadProjectModal()}
-                >
+                <div key={p.id} className="proj-item" onMouseEnter={() => setHoveredIndex(i)}>
                   <div className="proj-card-motion h-full">
                     <ProjectCard
                       project={p}
@@ -145,11 +120,7 @@ export function ProjectsScene() {
         </Reveal>
       </div>
 
-      {selected && (
-        <Suspense fallback={null}>
-          <ProjectModal project={selected} onClose={() => setSelected(null)} />
-        </Suspense>
-      )}
+      <ProjectModal project={selected} onClose={() => setSelected(null)} />
     </SceneSection>
   );
 }

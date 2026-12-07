@@ -7,7 +7,6 @@ import { SECTIONS } from '../animation/sceneConfig';
 import type { QualityTier } from '../lib/deviceTier';
 
 gsap.registerPlugin(ScrollTrigger);
-ScrollTrigger.config({ ignoreMobileResize: true });
 
 /**
  * Sets up Lenis smooth scrolling on capable pointer devices, or lightweight
@@ -20,16 +19,14 @@ export function useSmoothScroll(
   coarsePointer: boolean,
 ): void {
   useEffect(() => {
-    const sectionElements = SECTIONS.map((section) => document.getElementById(section.id));
     let anchors: number[] = [];
-    let cachedLimit = 0;
 
     const updateAnchors = () => {
       const currentScroll = scrollStore.lenis?.scroll ?? window.scrollY;
-      cachedLimit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      anchors = sectionElements.map((element) =>
-        element ? element.getBoundingClientRect().top + currentScroll : 0,
-      );
+      anchors = SECTIONS.map((section) => {
+        const element = document.getElementById(section.id);
+        return element ? element.getBoundingClientRect().top + currentScroll : 0;
+      });
     };
 
     const progressFromSections = (scroll: number, fallback: number) => {
@@ -81,8 +78,7 @@ export function useSmoothScroll(
       const onNativeScroll = () => {
         const now = performance.now();
         const scroll = window.scrollY;
-        const limit =
-          cachedLimit || Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         const dt = Math.max(1, now - lastTime);
         const velocity = (scroll - lastScroll) / dt;
         lastScroll = scroll;
@@ -90,14 +86,13 @@ export function useSmoothScroll(
         syncProgress(scroll, limit, velocity);
       };
 
-      const initRaf = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
         updateAnchors();
         onNativeScroll();
       });
 
       window.addEventListener('scroll', onNativeScroll, { passive: true });
       return () => {
-        cancelAnimationFrame(initRaf);
         window.removeEventListener('scroll', onNativeScroll);
         ScrollTrigger.removeEventListener('refresh', updateAnchors);
         window.removeEventListener('resize', scheduleAnchorUpdate);
@@ -115,9 +110,10 @@ export function useSmoothScroll(
     });
 
     scrollStore.lenis = lenis;
-    const initRaf = requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       updateAnchors();
-      syncProgress(lenis.scroll, cachedLimit, 0);
+      const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      syncProgress(lenis.scroll, limit, 0);
     });
 
     const onScroll = ({ scroll, limit, velocity }: { scroll: number; limit: number; velocity: number }) => {
@@ -133,7 +129,6 @@ export function useSmoothScroll(
     gsap.ticker.lagSmoothing(0);
 
     return () => {
-      cancelAnimationFrame(initRaf);
       lenis.off('scroll', onScroll);
       gsap.ticker.remove(tick);
       ScrollTrigger.removeEventListener('refresh', updateAnchors);
