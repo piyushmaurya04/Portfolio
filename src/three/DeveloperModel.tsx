@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ const DEG = Math.PI / 180;
  * then its group is driven every frame from the sampled scene state.
  * Geometry ships without normals, so they are computed on load.
  */
-export const DeveloperModel = memo(function DeveloperModel() {
+export function DeveloperModel() {
   const { scene } = useGLTF(MODEL_URL);
   const pivot = useRef<THREE.Group>(null);
 
@@ -92,6 +92,6 @@ export const DeveloperModel = memo(function DeveloperModel() {
       <primitive object={prepared} />
     </group>
   );
-});
+}
 
 useGLTF.preload(MODEL_URL);

@@ -1,4 +1,3 @@
-import { memo } from 'react';
 import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
 
@@ -6,7 +5,7 @@ import { BlendFunction } from 'postprocessing';
  * Restrained post: bloom keyed high so only the white glow / backlight blooms,
  * plus a soft vignette and barely-there grain. Not a game look.
  */
-export const PostFX = memo(function PostFX() {
+export function PostFX() {
   return (
     <EffectComposer multisampling={0}>
       <Bloom
@@ -20,4 +19,4 @@ export const PostFX = memo(function PostFX() {
       <Noise premultiply blendFunction={BlendFunction.OVERLAY} opacity={0.035} />
     </EffectComposer>
   );
-});
+}

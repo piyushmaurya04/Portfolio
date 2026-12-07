@@ -5,6 +5,7 @@ import { SceneSection } from '../components/layout/SceneSection';
 import { Eyebrow } from '../components/typography/Eyebrow';
 import { Reveal } from '../components/typography/Reveal';
 import { skillGroups } from '../data/skills';
+import { scrollStore } from '../animation/scrollStore';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,27 +28,19 @@ export function SkillsScene() {
     const hidden = cards.slice(1);
     gsap.set(hidden, { opacity: 0, y: 40 });
 
-    let stableHeight = window.innerHeight;
-    let lastWidth = window.innerWidth;
-
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: '#skills',
         start: 'top top',
-        end: () => {
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          // Ignore minor mobile browser-toolbar height jitter; recalculate on real width/orientation or large height shifts.
-          if (w !== lastWidth || Math.abs(h - stableHeight) >= 120) {
-            lastWidth = w;
-            stableHeight = h;
-          }
-          return '+=' + hidden.length * stableHeight * (w < 640 ? 0.5 : 0.7);
-        },
+        end: () => '+=' + hidden.length * window.innerHeight * (window.innerWidth < 640 ? 0.5 : 0.7),
         pin: true,
         anticipatePin: 1,
         scrub: 0.6,
         invalidateOnRefresh: true,
+        // Expose the pin range so the 3D scene can subtract it and stay in sync.
+        onRefresh: (self) => {
+          scrollStore.skillsPin = { start: self.start, distance: self.end - self.start };
+        },
       },
     });
     hidden.forEach((card) => {
@@ -57,6 +50,7 @@ export function SkillsScene() {
     return () => {
       tl.scrollTrigger?.kill();
       tl.kill();
+      scrollStore.skillsPin = null;
     };
   }, []);
 

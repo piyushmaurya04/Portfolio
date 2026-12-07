@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SceneSection } from '../components/layout/SceneSection';
 import { Eyebrow } from '../components/typography/Eyebrow';
 import { Reveal } from '../components/typography/Reveal';
 import { experience } from '../data/experience';
 import { tenureSince } from '../lib/tenure';
-import { scheduleScrollRefresh } from '../lib/scrollRefresh';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export function ExperienceScene() {
   const job = experience[0];
@@ -17,7 +20,8 @@ export function ExperienceScene() {
       mountedRef.current = true;
       return;
     }
-    return scheduleScrollRefresh();
+    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(raf);
   }, [activeTab]);
 
   useEffect(() => {

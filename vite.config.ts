@@ -73,75 +73,18 @@ function netlifyContactDevPlugin(): Plugin {
   };
 }
 
-const CRITICAL_FONT_RE =
-  /^assets\/(?:libre-baskerville-400(?:-italic)?-latin|poppins-400-latin)-(?!ext-)[A-Za-z0-9_-]+\.woff2$/;
-
-function preloadCriticalFontsPlugin(): Plugin {
-  return {
-    name: 'preload-critical-fonts',
-    apply: 'build',
-    transformIndexHtml: {
-      order: 'post',
-      handler(_html, ctx) {
-        if (!ctx.bundle) return [];
-        return Object.keys(ctx.bundle)
-          .filter((file) => CRITICAL_FONT_RE.test(file))
-          .sort()
-          .map((file) => ({
-            tag: 'link',
-            attrs: {
-              rel: 'preload',
-              as: 'font',
-              type: 'font/woff2',
-              crossorigin: '',
-              href: `/${file}`,
-            },
-            injectTo: 'head' as const,
-          }));
-      },
-    },
-  };
-}
-
 export default defineConfig({
-  plugins: [react(), netlifyContactDevPlugin(), preloadCriticalFontsPlugin()],
+  plugins: [react(), netlifyContactDevPlugin()],
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          const normalized = id.replace(/\\/g, '/');
-          if (
-            normalized.includes('vite/preload-helper') ||
-            normalized.includes('/node_modules/react/') ||
-            normalized.includes('/node_modules/react-dom/') ||
-            normalized.includes('/node_modules/scheduler/')
-          ) {
-            return 'react';
-          }
-          if (
-            normalized.includes('/node_modules/@react-three/postprocessing/') ||
-            normalized.includes('/node_modules/postprocessing/')
-          ) {
-            return 'post';
-          }
-          if (
-            normalized.includes('/node_modules/@react-three/') ||
-            normalized.includes('/node_modules/three-stdlib/') ||
-            normalized.includes('/node_modules/suspend-react/') ||
-            normalized.includes('/node_modules/its-fine/') ||
-            normalized.includes('/node_modules/maath/') ||
-            normalized.includes('/node_modules/troika-')
-          ) {
-            return 'r3f';
-          }
-          if (normalized.includes('/node_modules/three/')) {
-            return 'three';
-          }
-          if (normalized.includes('/node_modules/gsap/')) {
-            return 'gsap';
-          }
+        manualChunks: {
+          three: ['three'],
+          r3f: ['@react-three/fiber', '@react-three/drei'],
+          post: ['@react-three/postprocessing', 'postprocessing'],
+          gsap: ['gsap'],
         },
       },
     },

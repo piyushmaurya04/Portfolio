@@ -1,8 +1,6 @@
 import type Lenis from 'lenis';
 import type { QualityTier } from '../lib/deviceTier';
 
-export type StartupPhase = 'shell-ready' | 'intro-running' | 'intro-complete' | 'interactive';
-
 type Listener = () => void;
 
 const scrollListeners = new Set<Listener>();
@@ -25,8 +23,7 @@ export const scrollStore = {
   tier: 'high' as QualityTier,
   modalOpen: false,
   tabHidden: false,
-  startupPhase: 'shell-ready' as StartupPhase,
-  threeReady: false,
+  skillsPin: null as { start: number; distance: number } | null,
   lenis: null as Lenis | null,
 };
 

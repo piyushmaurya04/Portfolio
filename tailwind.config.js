@@ -17,8 +17,8 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"Libre Baskerville"', '"Libre Baskerville Fallback"', 'Georgia', 'serif'],
-        sans: ['Poppins', '"Poppins Fallback"', 'system-ui', 'sans-serif'],
+        display: ['"Libre Baskerville"', 'Georgia', 'serif'],
+        sans: ['Poppins', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
         eyebrow: '0.32em',
